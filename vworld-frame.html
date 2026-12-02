@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>브이월드 조회</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://api.vworld.kr; base-uri 'none'; form-action 'none'">
+<script>
+// The sandbox gives the provider's JSONP callback a separate, opaque origin.
+addEventListener('message', function start(event) {
+  if (event.source !== parent || !event.ports[0]) return;
+  const endpoint = new URL(event.data);
+  if (endpoint.origin !== 'https://api.vworld.kr' || !['/req/search','/req/data'].includes(endpoint.pathname)) return;
+  removeEventListener('message', start);
+  const port = event.ports[0];
+  window.parcelReply = reply => port.postMessage({reply});
+  const script = document.createElement('script');
+  script.referrerPolicy = 'origin';
+  script.onerror = () => port.postMessage({error:true});
+  script.src = endpoint.href;
+  document.head.append(script);
+});
+</script></html>
