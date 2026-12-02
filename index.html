@@ -13,7 +13,24 @@
 .detailHead button{padding:5px 8px}
 #detailSector{width:auto;max-width:8em;padding:3px 7px;font:inherit}
 </style></head><body>
-<section id="gate"><div class="loginBox"><div class="brand">CETACEANS</div><h1 id="gateTitle">현장 영업 지도</h1><p id="gateMessage" role="status">저장된 로그인을 확인하고 있어요…</p><form id="auth" hidden><label>이메일<input id="email" type="email" required maxlength="254" autocomplete="username"></label><label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label><button id="loginButton" class="primary">로그인</button><button type="button" id="registerButton">처음 사용 · 가입 신청</button><button type="button" id="resendButton">인증 메일 다시 받기</button></form><details id="inviteEntry" hidden><summary>초대 코드로 시작하기</summary><p>관리자가 본인 이메일로 전달한 초대와 앞으로 사용할 비밀번호를 입력하세요.</p><form id="inviteForm"><label>초대 코드 또는 초대 링크<input id="inviteCode" type="password" required autocomplete="off" spellcheck="false" maxlength="2000"></label><label>사용할 비밀번호<input id="invitePassword" type="password" required minlength="6" autocomplete="new-password"></label><button id="acceptInvite" class="primary">초대 확인하고 시작</button><button type="button" id="cancelInvite">일반 로그인으로 돌아가기</button></form></details><p id="loginStatus" role="status" aria-live="polite"></p><button type="button" class="primary" id="gateRetry" hidden>다시 확인</button><button type="button" id="gateLogout" hidden>로그아웃</button></div></section>
+<section id="gate"><div class="loginBox"><div class="brand">CETACEANS</div>
+<h1 id="gateTitle">현장 영업 지도</h1><p id="gateMessage" role="status">저장된 로그인을 확인하고 있어요…</p>
+<div id="auth" hidden>
+  <div id="authChoices" class="scopeTabs" role="group" aria-label="계정 메뉴"><button id="openLogin" aria-pressed="true" type="button">로그인</button><button id="openSignup" aria-pressed="false" type="button">회원가입</button></div>
+  <div id="loginMethods">
+    <button type="button" id="googleLogin" class="primary">Google 계정으로 로그인</button>
+    <details id="passwordEntry"><summary>기존 비밀번호로 로그인</summary>
+      <form id="passwordForm"><label>이메일<input id="email" type="email" required maxlength="254" autocomplete="username"></label><label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label><button id="loginButton" type="submit">로그인</button></form>
+    </details>
+  </div>
+  <div id="signupMethods" hidden>
+    <p>Google 계정을 선택한 뒤 관리자에게 받은 초대 코드를 입력하세요.</p>
+    <button type="button" id="registerButton" class="primary">Google 계정으로 회원가입</button>
+  </div>
+</div>
+<form id="googleCodeForm" hidden><label>초대 코드<input id="googleCode" type="text" required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="redeemGoogle" class="primary" type="submit">코드 확인하고 가입하기</button></form>
+<details id="inviteEntry" hidden><summary>초대 코드로 시작하기</summary><p>관리자가 전달한 기존 초대와 사용할 비밀번호를 입력하세요.</p><form id="inviteForm"><label>초대 코드 또는 초대 링크<input id="inviteCode" type="password" required autocomplete="off" spellcheck="false" maxlength="2000"></label><label>사용할 비밀번호<input id="invitePassword" type="password" required minlength="6" autocomplete="new-password"></label><button id="acceptInvite" class="primary">초대 확인하고 시작</button><button type="button" id="cancelInvite">일반 로그인으로 돌아가기</button></form></details>
+<p id="loginStatus" role="status" aria-live="polite"></p><button type="button" class="primary" id="gateRetry" hidden>다시 확인</button><button type="button" id="gateLogout" hidden>로그아웃</button></div></section>
 <main id="app" hidden><header><div class="brand">CETACEANS</div><h1>현장 영업 지도</h1><span id="sync" role="status"></span><button id="historyBtn">방문 이력</button><button id="exportAll">전체 엑셀</button><button id="logout">로그아웃</button></header>
 <section id="workspace"><aside id="sidebar"><div class="sideTop"><div class="row"><h2>현장 찾기</h2><button id="hideList">닫기</button></div><div class="scopeTabs" role="group" aria-label="현장 목록"><button id="activeTab" aria-pressed="true">표시 중인 현장</button><button id="hiddenTab" aria-pressed="false">숨긴 현장</button></div><label for="query">공사명 · 주소 · 시공사 · 계약번호</label><input type="search" id="query" placeholder="검색어 입력" autocomplete="off"><div class="pair"><label>지역<select id="region"><option value="">전체 지역</option></select></label><label>방문 여부<select id="visitFilter"><option value="">전체</option><option value="yes">방문 완료</option><option value="no">미방문</option></select></label></div>
 <details id="moreFilters"><summary>금액 · 위치 · 발주처 필터</summary><label>발주 지자체<select id="issuer"><option value="">전체 발주 지자체</option></select></label><div class="pair"><label>최소 금액 (억 원)<input id="minAmount" type="number" min="0" step="any" placeholder="최소"></label><label>최대 금액 (억 원)<input id="maxAmount" type="number" min="0" step="any" placeholder="최대"></label></div><label>핀 위치<select id="position"><option value="">전체 현장</option><option value="mapped">핀 있는 현장</option><option value="pending">위치 확인 필요</option></select></label><small>계약 하나가 금액 범위에 들면 해당 현장을 표시해요.</small></details>
@@ -1805,25 +1822,20 @@ window.TeamControls = (() => {
     const serial=Number(delivery.dataset.issue||0)+1;delivery.dataset.issue=String(serial);
     activeButton.disabled=true;delivery.replaceChildren();status.textContent="한 번 사용할 초대를 만들고 있어요…";
     try{
-      const {data,error}=await api.db.functions.invoke("team-signup-invite",{body:{request_id:row.request_id}});
+      const {data:code,error}=await api.db.rpc("fs_issue_google_code",{request_id:row.request_id});
       if(error){
-        const details=await error.context?.json?.().catch(()=>null);
-        const messages={invite_busy:"다른 발급이 진행 중이에요. 잠시 뒤 다시 확인해 주세요.",invite_not_available:"이미 가입했거나 상태가 바뀐 신청이에요. 목록을 다시 확인해 주세요.",admin_only:"관리자 계정으로 로그인해 주세요."};
-        throw Error(messages[details?.error]||"초대를 만들지 못했어요. 잠시 후 다시 시도하고 계속되면 관리자에게 초대 함수 배포 상태를 확인해 달라고 요청하세요.");
+        if(error.message==="google_request_unavailable")throw Error("신청 상태가 바뀌었어요. 목록을 다시 확인해 주세요.");
+        throw error;
       }
-      const code=TeamInvite.code(data);
-      if(!code || data.request_id!==row.request_id)throw Error("초대 응답을 확인하지 못했어요.");
+      if(!/^[0-9A-F]{5}(-[0-9A-F]{5}){3}$/.test(code))throw Error("초대 코드를 확인하지 못했어요.");
       if(!admin || !dialog.open || serial!==Number(delivery.dataset.issue))return;
       const label=document.createElement("label"),input=document.createElement("input"),hint=document.createElement("p");
       label.textContent=row.email+" 전용 초대 코드";input.readOnly=true;input.type="text";input.value=code;input.autocomplete="off";input.spellcheck=false;label.append(input);
-      hint.textContent="이메일 주소가 해당 팀원의 것인지 확인한 뒤 그 주소로 직접 전달하세요. 코드는 한 번만 쓸 수 있고 최대 1시간 동안 유효해요. 새로 발급하면 이전 초대는 만료돼요.";
+      hint.textContent="이 팀원에게 코드를 직접 전달하세요. 이 Google 계정에서 24시간 안에 한 번 사용할 수 있어요. 다시 발급하면 이전 코드는 만료돼요.";
       async function copy(value){try{await navigator.clipboard.writeText(value);status.textContent="복사했어요. 확인한 팀원에게 비공개로 전달하세요.";}catch{input.value=value;input.select();status.textContent="선택된 초대를 복사하세요.";}}
       delivery.append(label,button("초대 코드 복사",()=>copy(code),"primary"));
-      if(FIELD_CONFIG.confirmOnThisSite && location.protocol==="https:"){
-        const link=new URL("./",document.baseURI);link.hash=new URLSearchParams({request_id:data.request_id,type:data.type,token_hash:data.token_hash,proof:data.proof}).toString();
-        delivery.append(document.createTextNode(" "),button("초대 링크 복사",()=>copy(link.href)));
-      }
       delivery.append(hint);status.textContent="초대를 만들었어요.";delivery.scrollIntoView({block:"nearest"});
+      await requests();
     }catch(err){if(dialog.open&&serial===Number(delivery.dataset.issue))status.textContent=err.message;}
     finally{activeButton.disabled=false;}
   }
@@ -1831,45 +1843,30 @@ window.TeamControls = (() => {
     const serial = ++fetching, list = get("teamRequests");
     if(!list.hasChildNodes()) list.textContent = "요청을 확인하는 중…";
     try {
-      let {data, error} = await api.db.rpc("fs_list_signup_requests");
-      const oldVersion = error?.code==="PGRST202";
-      if(oldVersion) ({data,error}=await api.db.rpc("fs_list_requests"));
+      const {data, error} = await api.db.rpc("fs_list_google_requests");
       if (error) throw error;
       if (!admin || serial !== fetching) return;
       list.textContent = data.length ? "" : "현재 처리할 가입 신청이 없어요.";
-      if(oldVersion){
-        const hint=document.createElement("p");
-        hint.textContent="가입 승인 업데이트가 필요해요. 현재 목록에서는 이메일 인증을 마친 기존 요청만 확인할 수 있어요.";
-        list.append(hint);
-      }
       for (const row of data) {
         const card = document.createElement("article"), email = document.createElement("strong"), date = document.createElement("p");
         card.className = "record"; email.textContent = row.email;
-        const labels={no_account:"계정 생성 전",unconfirmed:"이메일 인증 대기",confirmed:"이메일 인증 완료",invited:"초대 코드 발급됨"};
-        date.textContent = new Date(row.requested_at).toLocaleDateString("ko-KR", {timeZone:"Asia/Seoul"}) + " 신청 · " + (labels[row.email_status]||"이메일 인증 완료");
+        const issued=row.email_status==="google_issued";
+        date.textContent = new Date(row.requested_at).toLocaleDateString("ko-KR", {timeZone:"Asia/Seoul"}) + " 신청 · " + (issued?"초대 코드 입력 대기":"Google 계정 확인 완료");
         card.append(email,date);
-        if(row.state==="approved"){
-          const note=document.createElement("p");
-          note.textContent=row.email_status==="confirmed"?"승인 완료 · 다음 로그인 때 접속할 수 있어요.":"승인 완료 · 이메일 인증을 마치면 접속할 수 있어요.";
-          card.append(note);
-          if(!oldVersion&&["no_account","unconfirmed","invited"].includes(row.email_status)){
-            const issue=button(row.email_status==="invited"?"초대 코드 다시 발급":"일회용 초대 만들기",()=>showInvite(row,issue));
-            card.append(issue);
-          }
-          list.append(card);continue;
-        }
-        async function decide(approve) {
+        const issue=button(issued?"초대 코드 다시 발급":"초대 코드 발급",()=>showInvite(row,issue),"primary");
+        card.append(issue);
+        async function reject() {
           for (const b of card.querySelectorAll("button")) b.disabled = true;
           try {
-            const {error} = await api.db.rpc("fs_decide_request", {request_id:row.request_id||row.user_id, approve});
+            const {error} = await api.db.rpc("fs_decide_request", {request_id:row.request_id, approve:false});
             if (error) throw error;
-            get("teamApprovalState").textContent = row.email + (approve ? " 가입을 승인했어요." : " 가입 요청을 거절했어요.");
+            get("teamApprovalState").textContent = row.email + " 가입 요청을 거절했어요.";
           } catch (err) {
             get("teamApprovalState").textContent = /request_already_handled/.test(err.message) ? "이미 처리된 요청이에요." : api.errorMessage(err);
           }
           await requests();
         }
-        card.append(button("승인",()=>decide(true),"primary"),document.createTextNode(" "),button("거절",()=>decide(false)));
+        if(row.state==="pending")card.append(document.createTextNode(" "),button("거절",reject));
         list.append(card);
       }
     } catch (err) { if(serial===fetching) list.textContent=api.errorMessage(err); }
@@ -1879,14 +1876,10 @@ window.TeamControls = (() => {
     if (get("approvalModal")) return;
     const d = createModal("approvalModal","가입 승인 관리");
     const info = document.createElement("p"), list = document.createElement("div"), status = document.createElement("p");
-    info.textContent = "신청자가 팀원인지 확인하고 승인해 주세요. 인증 메일을 받기 전에도 승인할 수 있어요. 이메일 소유를 확인한 팀원만 현장과 방문 이력을 열 수 있어요.";
+    info.textContent = "팀원의 Google 이메일을 확인하고 초대 코드를 발급해 전달하세요. 팀원이 코드를 입력하면 가입이 완료돼요.";
     list.id = "teamRequests"; status.id = "teamApprovalState"; status.setAttribute("role","status");
-    const help=document.createElement("details"),summary=document.createElement("summary"),p=document.createElement("p"),guide=document.createElement("a");
-    summary.textContent="팀원이 인증 메일을 받지 못했을 때";
-    p.textContent="신청을 승인한 뒤 ‘일회용 초대 만들기’를 누르고 확인된 팀원 이메일로 코드를 직접 보내세요. 팀원은 로그인 화면의 ‘초대 코드로 시작하기’에서 비밀번호를 정할 수 있어요. 인증 메일을 자동으로 발송하려면 Supabase에 발신용 SMTP를 연결하세요.";
-    guide.href="https://supabase.com/docs/guides/auth/auth-smtp";guide.target="_blank";guide.rel="noopener noreferrer";guide.textContent="Supabase 메일 설정 안내";
     const delivery=document.createElement("section");delivery.id="inviteDelivery";
-    help.append(summary,p,guide);d.append(info,list,delivery,status,button("새로 확인",requests),document.createTextNode(" "),button("닫기",()=>d.close()),help);
+    d.append(info,list,delivery,status,button("새로 확인",requests),document.createTextNode(" "),button("닫기",()=>d.close()));
     let refresh;
     d.addEventListener("close",()=>{clearInterval(refresh);++fetching;delivery.replaceChildren();delivery.dataset.issue=String(Number(delivery.dataset.issue||0)+1);});
     get("approvalBtn").onclick = () => { if(admin&&!d.open){status.textContent="";d.showModal();requests();refresh=setInterval(()=>{if(d.open&&!document.hidden&&!list.querySelector("button:disabled")&&!list.contains(document.activeElement))requests();},15000);} };
@@ -1940,6 +1933,17 @@ const updatedSites=new Map(),updatedVisits=new Map();
 let approvalInstalled=true;
 const missingRpc = error => error?.code==="PGRST202";
 const hasInviteFragment=/[&#]token_hash=/.test(location.hash)&&/[&#]request_id=/.test(location.hash);
+const hostedMap="https://sungminseo-glitch.github.io/cetaceans-field-sales/";
+const arrival=new URL(location.href);
+let googleArrival=arrival.searchParams.get("google");
+if(googleArrival){arrival.searchParams.delete("google");history.replaceState(null,"",arrival);}
+const oauthError=arrival.searchParams.get("error")||new URLSearchParams(arrival.hash.slice(1)).get("error");
+if(oauthError){
+  for(const key of ["error","error_code","error_description"])arrival.searchParams.delete(key);
+  if(new URLSearchParams(arrival.hash.slice(1)).has("error"))arrival.hash="";
+  history.replaceState(null,"",arrival);
+}
+let loginPane=true;
 let inviteFlow=hasInviteFragment, inviteProcessing=false;
 if(hasInviteFragment){
   const parts=TeamInvite.parse(location.hash);
@@ -1948,7 +1952,7 @@ if(hasInviteFragment){
   el("inviteEntry").open=true;
 }
 const db = supabase.createClient(FIELD_CONFIG.url, FIELD_CONFIG.key, {
-  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}
 });
 function linkTo(url,label){
   try { const u=new URL(url); if(!["https:","http:"].includes(u.protocol)) return ""; return '<a target="_blank" rel="noopener noreferrer" href="'+escapeText(u.href)+'">'+escapeText(label)+'</a>'; } catch { return ""; }
@@ -2190,11 +2194,16 @@ async function exportData(all){
   }catch(err){notify(errorMessage(err));}finally{button.disabled=false;}
 }
 function gate(state,message){
-  const titles={pending:"가입 승인 대기",invite:"초대 코드 확인",unlisted:"관리자 승인이 필요해요",rejected:"가입 요청이 거절되었어요",verify:"이메일 인증이 필요해요",error:"연결을 확인해 주세요"};
+  const titles={google_code:"초대 코드로 회원가입",google_required:"Google 계정 확인",pending:"가입 승인 대기",invite:"초대 코드 확인",unlisted:"관리자 승인이 필요해요",rejected:"가입 요청이 거절되었어요",verify:"이메일 인증이 필요해요",error:"연결을 확인해 주세요"};
   el("gateTitle").textContent=titles[state]||"현장 영업 지도";
   el("gateMessage").textContent=message;
   el("auth").hidden=state!=="login";
-  el("inviteEntry").hidden=state!=="invite"&&state!=="login";
+  el("loginMethods").hidden=!loginPane;
+  el("signupMethods").hidden=loginPane;
+  el("openLogin").setAttribute("aria-pressed",String(loginPane));
+  el("openSignup").setAttribute("aria-pressed",String(!loginPane));
+  el("googleCodeForm").hidden=state!=="google_code";
+  el("inviteEntry").hidden=state!=="invite"&&!(state==="login"&&loginPane&&el("passwordEntry").open);
   if(state==="invite")el("inviteEntry").open=true;
   el("gateRetry").hidden=!["pending","unlisted","rejected","verify","error"].includes(state);
   el("gateLogout").hidden=!currentUser||state==="login";
@@ -2266,17 +2275,20 @@ async function start(user,force=false){
   if(!force)gate("loading","팀 접근 권한을 확인하고 있어요…");
   el("gateRetry").disabled=true;
   try{
-    let {data:access,error}=await db.rpc("fs_access_state");
+    let {data:access,error}=await db.rpc("fs_google_access_state");
     approvalInstalled=!missingRpc(error);
     if(!approvalInstalled){
       const member=await db.rpc("fs_is_member");
-      error=member.error;
-      access={state:member.data===true?"approved":"unlisted",admin:false};
+      if(member.error)throw member.error;
+      if(member.data!==true)throw Error("관리자가 초대 코드 가입 설정을 마치는 중이에요. 잠시 후 다시 확인해 주세요.");
+      ({data:access,error}=await db.rpc("fs_access_state"));
     }
     if(generation!==authGeneration)return;
     if(error)throw error;
     if(access?.state!=="approved"){
       const messages={
+        google_code:(user.email||"선택한 계정")+" 계정으로 신청했어요. 관리자가 전달한 이 계정 전용 코드를 입력하세요.",
+        google_required:"로그아웃한 뒤 회원가입에서 Google 계정을 선택해 주세요.",
         unlisted:"이 계정은 아직 팀원 명단에 없어요. 지도 관리자에게 승인을 요청해 주세요.",
         pending:"관리자가 가입 요청을 확인하고 있어요. 승인되면 이 화면에서 지도가 열립니다.",
         invite:"관리자가 보낸 초대 코드와 사용할 비밀번호를 입력해 주세요.",
@@ -2310,16 +2322,10 @@ async function start(user,force=false){
   finally{if(generation===authGeneration){checkingAccess=false;el("gateRetry").disabled=false;}}
 }
 const loginStatus=el("loginStatus");
-function emailOptions(){
-  return FIELD_CONFIG.confirmOnThisSite ? {emailRedirectTo:new URL("./",document.baseURI).href} : {};
-}
 function accountError(error){
   const reason=(error?.code||"")+" "+(error?.message||"");
-  if(/email_address_not_authorized|email address not authorized/i.test(reason))return "자동 인증 메일을 보낼 수 없는 주소예요. 지도 관리자에게 승인을 받고 일회용 초대 코드를 요청하세요.";
-  if(/over_email_send_rate_limit|over_request_rate_limit|rate.limit|after.*seconds/i.test(reason))return "현재 메일 발송 횟수 제한에 도달했어요. 잠시 후 다시 시도해 주세요.";
-  if(/error sending|smtp|mailer/i.test(reason))return "인증 메일을 발송하지 못했어요. 관리자에게 일회용 초대 코드를 요청하세요.";
   if(/otp_expired|token has expired|invalid_invite|invite_expired/i.test(reason))return "초대가 만료되었거나 사용할 수 없어요. 가입을 마쳤다면 일반 로그인을 누르세요. 처음이라면 관리자에게 새 초대를 요청하세요.";
-  if(/email_not_confirmed|email not confirmed/i.test(reason))return "이메일 인증이 필요해요. 받은편지함과 스팸함을 확인하거나 ‘인증 메일 다시 받기’를 눌러 주세요.";
+  if(/email_not_confirmed|email not confirmed/i.test(reason))return "Google 계정으로 본인 확인을 마친 뒤 다시 로그인해 주세요.";
   if(/weak_password|password should be at least/i.test(reason))return "더 긴 비밀번호로 다시 가입 신청해 주세요.";
   if(/user_already_exists|already registered/i.test(reason))return "사용 중인 계정이라면 로그인해 주세요.";
   if(/signup_disabled/i.test(reason))return "계정 가입이 일시 중지돼 있어요. 지도 관리자에게 문의해 주세요.";
@@ -2329,13 +2335,13 @@ let authBusy=false;
 async function authAction(action){
   if(authBusy)return;
   authBusy=true;
-  const buttons=[el("loginButton"),el("registerButton"),el("resendButton")];
+  const buttons=[el("openLogin"),el("openSignup"),el("googleLogin"),el("loginButton"),el("registerButton")];
   buttons.forEach(b=>b.disabled=true);
   try{await action();}
   catch(error){loginStatus.textContent=accountError(error);}
   finally{authBusy=false;buttons.forEach(b=>b.disabled=false);}
 }
-el("auth").onsubmit=e=>{
+el("passwordForm").onsubmit=e=>{
   e.preventDefault();
   authAction(async()=>{
     loginStatus.textContent="계정 확인 중…";
@@ -2344,36 +2350,50 @@ el("auth").onsubmit=e=>{
     el("password").value="";await start(data.user);
   });
 };
-el("registerButton").onclick=()=>{
-  if(!el("auth").reportValidity())return;
-  const email=el("email").value.trim(),password=el("password").value;
-  if(password.length<6){loginStatus.textContent="가입에 사용할 비밀번호를 6자 이상 입력해 주세요.";return;}
-  authAction(async()=>{
-    loginStatus.textContent="팀 가입 신청을 접수하고 있어요…";
-    const receipt=await db.rpc("fs_submit_signup",{request_email:email});
-    if(receipt.error){
-      if(missingRpc(receipt.error)){loginStatus.textContent="가입 접수 기능을 준비 중이에요. 지도 관리자에게 알려 주세요.";return;}
-      if(/signup_request_limit/.test(receipt.error.message)){loginStatus.textContent="이 네트워크의 가입 신청이 많아요. 한 시간 뒤 다시 시도해 주세요.";return;}
-      throw receipt.error;
-    }
-    try{
-      const {data,error}=await db.auth.signUp({email,password,options:emailOptions()});
-      if(error)throw error;
-      el("password").value="";
-      if(data.session){await start(data.user);return;}
-      loginStatus.textContent="가입 신청을 접수했어요. 새 계정은 이메일 인증과 관리자 승인을 마치면 지도를 열 수 있어요. 이미 가입한 분은 로그인해 주세요.";
-    }catch(error){loginStatus.textContent="가입 신청은 접수됐어요. "+accountError(error);}
-  });
+const landingMessage="가입한 팀원은 로그인하고, 처음 방문했다면 회원가입을 선택하세요.";
+function showLoginPane(open){
+  loginPane=open;
+  el("passwordEntry").open=false;
+  gate("login",open?"가입할 때 사용한 계정으로 로그인하세요.":"초대 코드는 처음 가입할 때 한 번만 입력해요.");
+}
+el("openLogin").onclick=()=>showLoginPane(true);
+el("openSignup").onclick=()=>showLoginPane(false);
+el("passwordEntry").ontoggle=()=>{
+  if(!el("auth").hidden)el("inviteEntry").hidden=!(loginPane&&el("passwordEntry").open);
 };
-el("resendButton").onclick=()=>{
-  if(!el("email").reportValidity())return;
-  const email=el("email").value.trim();
-  authAction(async()=>{
-    loginStatus.textContent="인증 메일을 요청하고 있어요…";
-    const {error}=await db.auth.resend({type:"signup",email,options:emailOptions()});
+function googleAuth(intent){
+  return authAction(async()=>{
+    // A file opened locally cannot receive a Google callback. Start and finish
+    // PKCE on the same HTTPS origin so its verifier and session stay available.
+    if(location.origin!==new URL(hostedMap).origin){
+      const destination=new URL(hostedMap);destination.searchParams.set("google",intent);
+      location.assign(destination.href);return;
+    }
+    loginStatus.textContent="Google 계정 선택 화면을 열고 있어요…";
+    const settings=await fetch(FIELD_CONFIG.url+"/auth/v1/settings",{headers:{apikey:FIELD_CONFIG.key},cache:"no-store"});
+    if(!settings.ok)throw Error("로그인 서비스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    if((await settings.json()).external?.google!==true)throw Error("관리자가 Google 계정 연결을 설정하고 있어요. 기존 팀원은 비밀번호로 로그인할 수 있어요.");
+    const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:hostedMap,queryParams:{prompt:"select_account"}}});
     if(error)throw error;
-    loginStatus.textContent="인증 대기 계정이라면 메일이 발송돼요. 받은편지함과 스팸함을 확인해 주세요. 계정 생성 중 오류가 났다면 이메일과 비밀번호를 입력하고 가입 신청을 다시 눌러 주세요.";
   });
+}
+el("registerButton").onclick=()=>googleAuth("signup");
+el("googleLogin").onclick=()=>googleAuth("login");
+el("googleCodeForm").onsubmit=async e=>{
+  e.preventDefault();
+  const button=el("redeemGoogle");
+  if(button.disabled)return;
+  const code=el("googleCode").value.trim();
+  button.disabled=true;
+  try{
+    loginStatus.textContent="초대 코드를 확인하고 있어요…";
+    const {error}=await db.rpc("fs_redeem_google_code",{input_code:code});
+    if(error)throw error;
+    el("googleCode").value="";
+    await restoreSession(true);
+  }catch(err){
+    loginStatus.textContent=/invalid_google_code/.test(err.message)?"코드를 확인해 주세요. 만료됐거나 새 코드를 받았다면 가장 최근 코드를 입력하세요.":accountError(err);
+  }finally{button.disabled=false;}
 };
 el("inviteForm").onsubmit=async e=>{
   e.preventDefault();
@@ -2382,7 +2402,7 @@ el("inviteForm").onsubmit=async e=>{
   if(!parts){loginStatus.textContent="관리자가 전달한 초대 코드 또는 링크 전체를 입력해 주세요.";return;}
   if(password.length<6){loginStatus.textContent="사용할 비밀번호를 6자 이상 입력해 주세요.";return;}
   inviteFlow=true;inviteProcessing=true;authBusy=true;
-  const buttons=[el("acceptInvite"),el("cancelInvite"),el("loginButton"),el("registerButton"),el("resendButton")];
+  const buttons=[el("acceptInvite"),el("cancelInvite"),el("loginButton"),el("registerButton"),el("googleLogin")];
   buttons.forEach(b=>b.disabled=true);
   let joined;
   try{
@@ -2438,8 +2458,15 @@ function signedOut(){
   const hadUser=Boolean(currentUser);
   if(hadUser)forgetView();
   currentUser=null;++authGeneration;checkingAccess=false;clearTimeout(approvalTimer);
+  el("googleCode").value="";
   if(inviteFlow)gate("invite","관리자가 보낸 초대를 확인하고 사용할 비밀번호를 입력해 주세요.");
-  else gate("login","팀 계정으로 로그인하세요. 처음이라면 이메일과 비밀번호를 입력하고 가입 신청을 눌러 주세요. 이메일 인증과 관리자 승인이 모두 필요해요.");
+  else{
+    gate("login",loginPane?"가입할 때 사용한 계정으로 로그인하세요.":landingMessage);
+    if(oauthError)loginStatus.textContent=oauthError==="access_denied"?"Google 계정 선택을 취소했어요.":"Google 로그인을 완료하지 못했어요. 다시 시도해 주세요.";
+    if(googleArrival==="signup"||googleArrival==="login"){
+      const intent=googleArrival;googleArrival=null;googleAuth(intent);
+    }
+  }
   if((hadUser&&cachedSites.size)||mapView){for(const d of document.querySelectorAll("dialog[open]"))d.close();location.reload();}
 }
 async function restoreSession(force=false){
