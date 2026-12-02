@@ -1168,24 +1168,6 @@ window.SiteFields = (() => {
     return parts.slice(1).find(part=>/[시군구]$/.test(part)) || (/^세종/.test(parts[0]) ? "세종시" : "");
   }
   const addressKey=value=>text(value).replace(/\s/g,"").replace(/^서울특별시/,"서울").replace(/^경기도/,"경기").replace(/^인천광역시/,"인천");
-  let parcelIndex;
-  async function parcelFor(query) {
-    const match=text(query).normalize("NFKC").match(/^(?:서울(?:특별시|시)?\s*)?(?:구로구\s*)?(고척동|개봉동)\s*(산\s*)?(\d+(?:-\d+)?)(?:번지)?$/);
-    if(!match)return null;
-    const short=match[1]+" "+(match[2]?"산":"")+match[3];
-    try {
-      if(!parcelIndex)parcelIndex=fetch(new URL("guro-parcels.json",document.baseURI)).then(response=>{
-        if(!response.ok)throw new Error("parcel index");
-        return response.json();
-      }).catch(error=>{parcelIndex=null;throw error;});
-      const record=(await parcelIndex)[short];
-      if(!record)return null;
-      const [pnu,[lon,lat],ring]=record;
-      return {address:"서울특별시 구로구 "+short,district:"구로구",lon,lat,
-        source:"https://www.eum.go.kr/web/ar/lu/luLandDet.jsp?mode=search&pnu="+pnu,
-        label:"국토교통부 연속지적도",geometry:{type:"Polygon",coordinates:[ring]}};
-    } catch {return null;}
-  }
   let postalLoader=null;
   function loadPostal() {
     if(window.kakao?.Postcode)return Promise.resolve(window.kakao.Postcode);
@@ -1220,45 +1202,33 @@ window.SiteFields = (() => {
   }
   function pointOnMap(container,address,approx,done,back,notify) {
     let map,marker,point,disposed=false;
-    const parcel=address.geometry, pane=node("div"), note=node("p"), controls=node("div");
+    const pane=node("div"), note=node("p"), controls=node("div");
     pane.style.cssText="height:clamp(230px,38dvh,340px);width:100%;position:relative;border-radius:7px;overflow:hidden";
     note.className="meta";note.setAttribute("role","status");controls.className="actions";
     const caption=node("b",address.address), confirm=makeButton("이 위치 선택",()=>{if(point)done(point);});
     confirm.className="primary";confirm.disabled=true;
     controls.append(confirm,makeButton("취소",back));container.replaceChildren(caption,pane,note,controls);
     const dispose=()=>{disposed=true;marker?.remove();map?.remove();container.replaceChildren();};
-    function preview(coords,isParcel=false){
-      point={lat:coords.lat,lon:coords.lon,method:isParcel?"지번 검색":"지도에서 직접 지정",precision:isParcel?"필지 내부 대표점":"현장 지정점"};
+    function preview(coords){
+      point={lat:coords.lat,lon:coords.lon,method:"지도에서 직접 지정",precision:"현장 지정점"};
       if(!marker)marker=new maplibregl.Marker({color:"#007d75"});
       marker.setLngLat([point.lon,point.lat]).addTo(map);
       confirm.disabled=false;
-      note.textContent=isParcel?"필지 경계와 대표점이에요. 출입구를 누르면 핀을 옮길 수 있어요.":"핀을 옮겼어요. 다시 누르거나 ‘이 위치 선택’으로 확정하세요.";
+      note.textContent="핀을 놓았어요. 다시 누르면 옮길 수 있어요. 맞으면 ‘이 위치 선택’을 누르세요.";
     }
     try{
       if(typeof maplibregl==="undefined" || typeof MAP_STYLE==="undefined")throw new Error();
       map=new maplibregl.Map({...window.FieldMap.cameraLimits,container:pane,style:MAP_STYLE,center:validPoint(approx)?[Number(approx.lon),Number(approx.lat)]:[126.99,37.51],
-        zoom:parcel?17:validPoint(approx)?15:9,maxPitch:0,dragRotate:false,attributionControl:{compact:true},localIdeographFontFamily:"sans-serif"});
+        zoom:validPoint(approx)?15:9,maxPitch:0,dragRotate:false,attributionControl:{compact:true},localIdeographFontFamily:"sans-serif"});
       map.touchZoomRotate.disableRotation();
       map.addControl(new maplibregl.NavigationControl({showCompass:false}),"bottom-right");
       map.getCanvas().style.cursor="crosshair";
-      note.textContent="지도를 확대하고 현장이나 출입구를 눌러 핀을 놓으세요.";
-      if(parcel){
-        const bounds=new maplibregl.LngLatBounds();
-        parcel.coordinates[0].forEach(p=>bounds.extend(p));
-        map.fitBounds(bounds,{padding:32,maxZoom:18,duration:0});
-        map.on("load",()=>{
-          if(disposed)return;
-          map.addSource("selected-parcel",{type:"geojson",data:{type:"Feature",properties:{},geometry:parcel}});
-          map.addLayer({id:"selected-parcel-fill",type:"fill",source:"selected-parcel",paint:{"fill-color":"#00897b","fill-opacity":0.10}});
-          map.addLayer({id:"selected-parcel-outline",type:"line",source:"selected-parcel",paint:{"line-color":"#087e75","line-width":2.5}});
-        });
-        preview(address,true);
-      }
+      note.textContent="지도를 확대하고 실제 현장이나 출입구를 눌러 핀을 놓으세요.";
       map.on("click",event=>{
         if(disposed)return;
         if(map.getZoom()<15){note.textContent="건물을 구분할 수 있도록 지도를 더 확대해 주세요.";return;}
-        if(!map.queryRenderedFeatures(undefined,{layers:["building","highway_minor","highway_major_inner","park","water","landuse_residential",...(map.getLayer("selected-parcel-fill")?["selected-parcel-fill"]:[])]}).length){
-          note.textContent="도로·건물이나 필지 경계가 표시된 뒤 위치를 선택하세요.";return;
+        if(!map.queryRenderedFeatures(undefined,{layers:["building","highway_minor","highway_major_inner","park","water","landuse_residential"]}).length){
+          note.textContent="배경지도의 도로나 건물이 표시된 뒤 위치를 선택하세요.";return;
         }
         const candidate={lat:event.lngLat.lat,lon:event.lngLat.lng};
         if(!validPoint(candidate)){note.textContent="국내 현장을 선택하세요.";return;}
@@ -1327,9 +1297,6 @@ window.SiteFields = (() => {
     }
     async function openNearAddress(info,near){
       cancel();const op=seq,controller=new AbortController();active=controller;
-      const parcel=await parcelFor(info.address);
-      if(op!==seq)return;
-      if(parcel){showManualMap(parcel,parcel,parcel.label);return;}
       const locality=info.address.replace(/\s*(?:산\s*)?\d+(?:-\d+)?(?:번지)?$/,"").trim();
       if(!near && locality && locality!==info.address){
         status("입력한 주소 주변을 찾고 있어요…");
@@ -1377,21 +1344,18 @@ window.SiteFields = (() => {
       cancel();clearSelection();results.replaceChildren();const q=text(search.value), op=seq;
       if(q.length<2){status("도로명 또는 동 이름을 두 글자 이상 입력해 주세요.");return;}
       const service=provider();
-      if(!service?.search){status("주소 목록을 사용할 수 없어요. 다시 열거나 현장에서 위치를 직접 지정하세요.");return;}
+      function offerMap(){
+        if(/\d/.test(q)&&/\s/.test(q))results.append(makeButton("이 주소로 지도에서 위치 선택",()=>openNearAddress({address:q,district:regionOf(q)})));
+      }
+      if(!service?.search){status("주소 목록을 사용할 수 없어요. 지도에서 직접 위치를 선택하세요.");offerMap();return;}
       const controller=new AbortController();active=controller;searchBtn.disabled=true;status("주소를 찾고 있어요…");
       try{
-        const parcel=await parcelFor(q);
-        if(op!==seq)return;
-        if(parcel){
-          status("지번이 일치해요. 주소를 눌러 필지 경계와 핀을 확인하세요.");
-          results.append(makeButton(parcel.address,()=>showManualMap(parcel,parcel,parcel.label)));return;
-        }
-        const items=await service.search(q,{signal:controller.signal});
+        const items=await service.search(q.replace(/(\d)\s*번지$/,"$1"),{signal:controller.signal});
         if(op!==seq)return;
         if(!Array.isArray(items))throw new Error("주소 결과를 읽지 못했어요.");
         if(!items.length){
           status("검색 결과가 없어요. 입력한 주소를 네이버 지도에서 확인하거나 직접 핀을 놓을 수 있어요.");
-          if(/\d/.test(q)&&/\s/.test(q))results.append(makeButton("이 주소로 지도에서 위치 선택",()=>openNearAddress({address:q,district:regionOf(q)})));
+          offerMap();
           return;
         }
         status(items.length+"개 주소가 있어요. 건물번호를 확인하고 선택하세요.");
@@ -1401,7 +1365,7 @@ window.SiteFields = (() => {
           if(item.display && item.display!==item.address){const sub=node("small",String(item.display));sub.style.display="block";b.append(sub);}
           results.append(b);
         }
-      }catch(error){if(op===seq)status("주소 검색 실패 · "+error.message);}
+      }catch(error){if(op===seq){status("주소 검색 실패 · "+error.message);offerMap();}}
       finally{if(op===seq)searchBtn.disabled=false;}
     }
     async function pick(item,service) {
