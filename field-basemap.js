@@ -1,5 +1,5 @@
-/* The v2 flat map is available immediately. Once VWorld's current viewport
-   has loaded, suspend the underlying vector layers to avoid double drawing. */
+/* Keep vector lines available at every zoom. Cover them with the VWorld map
+   only while its image tiles can provide the required detail. */
 (() => {
   'use strict';
 
@@ -116,6 +116,11 @@
     {"id":"label_country_1","type":"symbol","source":"openmaptiles","source-layer":"place","maxzoom":9,"filter":["all",["==",["get","class"],"country"],["==",["get","rank"],1]],"layout":{"text-field":["coalesce",["get","name:ko"],["get","name"],["get","name:nonlatin"],["get","name:latin"],["get","name_en"]],"text-font":["Noto Sans Bold"],"text-max-width":6.25,"text-size":["interpolate",["linear"],["zoom"],1,9,4,17]},"paint":{"text-color":"#000","text-halo-blur":1,"text-halo-color":"#fff","text-halo-width":1}}
   ];
   const rasterId = 'vworld-base';
+  const rasterTileSize = 256;
+  const rasterSourceMaxZoom = 19;
+  // MapLibre zoom is relative to a 512px world at zoom zero.
+  const rasterMaxZoom = rasterSourceMaxZoom + Math.log2(rasterTileSize / 512);
+  const rasterMinZoom = 9;
   const maps = new WeakMap();
   const groundLayers = ['building', 'road_minor', 'road_service_track', 'road_trunk_primary',
     'road_secondary_tertiary', 'road_motorway', 'road_major_rail', 'park', 'water',
@@ -148,8 +153,6 @@
       if (!key || removed) return;
       const current = map.getStyle().layers;
       const ids = new Set(flatLayers.map(layer => layer.id));
-      const base = current.filter(layer => layer.type !== 'background' &&
-        (ids.has(layer.id) || layer.source === 'seoul-business'));
       const overlay = current.find(layer => !ids.has(layer.id) && layer.source !== 'seoul-business');
       const bounds = [124, 32.9, 132.1, 38.9];
       let failed = false;
@@ -158,16 +161,14 @@
       function setCovered(covered) {
         if (state.covered === covered) return;
         state.covered = covered;
-        for (const layer of base) {
-          if (map.getLayer(layer.id)) map.setLayoutProperty(layer.id, 'visibility',
-            covered ? 'none' : (layer.layout?.visibility ?? 'visible'));
-        }
+        map.setPaintProperty(rasterId, 'raster-opacity', covered ? 1 : 0);
       }
       function update() {
         updateFrame = 0;
         if (removed || failed || !map.getSource(rasterId)) return;
         const view = map.getBounds();
-        const inside = map.getZoom() >= 9 && view.getWest() >= bounds[0] &&
+        const zoom = map.getZoom();
+        const inside = zoom >= rasterMinZoom && zoom < rasterMaxZoom && view.getWest() >= bounds[0] &&
           view.getSouth() >= bounds[1] && view.getEast() <= bounds[2] && view.getNorth() <= bounds[3];
         if (!inside) setCovered(false);
         else if (rasterArrived && map.isSourceLoaded(rasterId) && !map.isMoving()) setCovered(true);
@@ -202,12 +203,12 @@
       map.on('idle', schedule);
       map.once('remove', detach);
       map.addSource(rasterId, {
-        type:'raster', tileSize:256, minzoom:6, maxzoom:19, bounds,
+        type:'raster', tileSize:rasterTileSize, minzoom:6, maxzoom:rasterSourceMaxZoom, bounds,
         tiles:['https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(key) + '/Base/{z}/{y}/{x}.png'],
         attribution:'© <a href="https://www.vworld.kr/" target="_blank" rel="noopener">국토교통부 · 브이월드</a>'
       });
-      map.addLayer({id:rasterId, type:'raster', source:rasterId, minzoom:9,
-        paint:{'raster-fade-duration':0}}, overlay?.id);
+      map.addLayer({id:rasterId, type:'raster', source:rasterId, minzoom:rasterMinZoom, maxzoom:rasterMaxZoom,
+        paint:{'raster-fade-duration':0,'raster-opacity':0,'raster-opacity-transition':{duration:0}}}, overlay?.id);
     }
     if (map.isStyleLoaded()) load();
     else map.once('style.load', load);

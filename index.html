@@ -8,15 +8,42 @@
 .scopeTabs button[aria-pressed="true"],#detailVerify[aria-pressed="true"]{background:#145d53;color:white;border-color:#145d53}
 .detailHead{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .detailHead .brand{margin-right:2px}
-.detailHead .dangerText,.detailHead .restoreSite{margin-left:auto}
-.detailHead .dangerText{color:#9a301f}
+.detailHead .detailSettings,.detailHead .restoreSite{margin-left:auto}
 .detailHead button{padding:5px 8px}
+.detailSettings{position:relative}
+.detailSettings summary{display:grid;place-items:center;list-style:none;width:34px;height:34px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:20px;line-height:1}
+.detailSettings summary::-webkit-details-marker{display:none}
+.detailSettings summary:hover,.detailSettings[open] summary{background:#eaf3ef}
+.detailSettingsActions{position:absolute;z-index:1;top:calc(100% + 4px);right:0;min-width:94px;padding:4px;border:1px solid var(--line);border-radius:9px;background:white;box-shadow:0 4px 14px #193d3a22}
+.detailSettingsActions button{display:block;width:100%;text-align:left;border:0;font-size:14px}
+.detailSettingsActions .dangerText{color:#9a301f}
+.detailAddress{display:flex;align-items:baseline;gap:7px;margin:7px 0}
+.detailAddress p{min-width:0;margin:0}
+.detailAddress button{flex:none;min-height:24px;padding:2px 7px;font-size:12px;white-space:nowrap}
+#copyState:not(:empty){display:block;margin-bottom:6px}
+.detailVisitCount{border:1px solid #91cab6}
+#detailHistory{margin-top:12px;scroll-margin-top:10px}
 #detailSector{width:auto;max-width:8em;padding:3px 7px;font:inherit}
 
 #locateMe{position:absolute;z-index:2;right:12px;top:12px;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;padding:0;color:#32505a;background:white;box-shadow:0 1px 8px #193d3a40}
 #locateMe.has-position{color:#186ada}
 #mapPane #mapStatus{right:66px;pointer-events:none}
 @media(max-width:740px){#locateMe{top:8px;right:8px}#mapPane #mapStatus{right:8px;top:62px}}
+ .visitDateRow{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+ .visitDateRow>label:first-child{flex:1;min-width:140px}
+ .visitDateRow .revisitOption{display:flex;align-items:center;gap:6px;min-height:42px;white-space:nowrap}
+ .revisitOption input{width:18px;height:18px;margin:0;accent-color:#986500}
+ #visitReactions{margin:10px 0 14px;border:1px solid #dbe7e3;border-radius:9px}
+ #visitReactions summary{cursor:pointer;padding:9px 11px;color:#285658;font-weight:600}
+ #visitReactionGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(38px,1fr));gap:5px;padding:0 9px 9px}
+ #visitReactionGrid button{padding:4px;font-size:21px;line-height:1.4}
+ #visitReactionGrid button[aria-pressed="true"]{background:#e2f4ed;border-color:#16725d;box-shadow:inset 0 0 0 1px #16725d}
+ .visitReaction{font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
+ .visitNote{white-space:pre-wrap;overflow-wrap:anywhere}
+ .dot.revisit{background:#f4bd2e;border:1px solid #946204}
+ .revisitTag{background:#fff2c8;color:#604400}
+ #historyControls .row{justify-content:flex-start;gap:8px;flex-wrap:wrap}
+ #historyPending[aria-pressed="true"]{background:#e2f4ed;border-color:#16725d}
 </style></head><body>
 <section id="gate"><div class="loginBox"><div class="brand">CETACEANS</div>
 <h1 id="gateTitle">현장 영업 지도</h1><p id="gateMessage" role="status">저장된 로그인을 확인하고 있어요…</p>
@@ -40,9 +67,33 @@
 <section id="workspace"><aside id="sidebar"><div class="sideTop"><div class="row"><h2>현장 찾기</h2><button id="hideList">닫기</button></div><div class="scopeTabs" role="group" aria-label="현장 목록"><button id="activeTab" aria-pressed="true">표시 중인 현장</button><button id="hiddenTab" aria-pressed="false">숨긴 현장</button></div><label for="query">공사명 · 주소 · 시공사 · 계약번호</label><input type="search" id="query" placeholder="검색어 입력" autocomplete="off"><div class="pair"><label>지역<select id="region"><option value="">전체 지역</option></select></label><label>방문 여부<select id="visitFilter"><option value="">전체</option><option value="yes">방문 완료</option><option value="no">미방문</option></select></label></div>
 <details id="moreFilters"><summary>금액 · 위치 · 발주처 필터</summary><label>발주 지자체<select id="issuer"><option value="">전체 발주 지자체</option></select></label><div class="pair"><label>최소 금액 (억 원)<input id="minAmount" type="number" min="0" step="any" placeholder="최소"></label><label>최대 금액 (억 원)<input id="maxAmount" type="number" min="0" step="any" placeholder="최대"></label></div><label>핀 위치<select id="position"><option value="">전체 현장</option><option value="mapped">핀 있는 현장</option><option value="pending">위치 확인 필요</option></select></label><small>계약 하나가 금액 범위에 들면 해당 현장을 표시해요.</small></details>
 <div class="row listHead"><b id="resultCount"></b><button id="reset">조건 초기화</button></div></div><div id="results"></div><div class="sideFoot"><div class="row"><button id="prev" aria-label="이전 목록">이전</button><span id="pageNum"></span><button id="next" aria-label="다음 목록">다음</button></div><button id="exportFiltered">검색 결과 엑셀 다운로드</button><button id="approvalBtn" style="width:100%;margin-top:6px" hidden>가입 승인 관리</button><button id="vworldSettings" style="width:100%;margin-top:6px" hidden>지도 설정</button></div></aside>
-<section id="mapPane"><div id="map"></div><div id="mapTools"><button id="showList">현장 목록 · 검색</button><button id="fullMap" type="button">전체 지도</button></div><button id="locateMe" type="button" title="내 위치로 이동" aria-label="내 위치로 이동"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg></button><div id="legend"><span class="dot no"></span>미방문 <span class="dot yes"></span>방문 완료 <span class="dot mixed"></span>혼합 묶음</div><div id="mapStatus" role="status"></div></section><section id="detail" hidden aria-label="현장 정보"></section></section></main>
-<dialog id="visitModal"><form id="visitForm"><div class="row"><h2>방문 기록</h2><button type="button" data-close="visitModal">닫기</button></div><p id="visitSite"></p><label>방문일<input id="visitDate" required type="date"></label><label>방문 위치<input id="vLocation" maxlength="500"></label><label>시공사<input id="vContractor" maxlength="250"></label><label>전달 방법<input id="vMethod" list="methods" maxlength="150"></label><datalist id="methods"><option>직접 전달</option><option>사무실 비치</option><option>담당자 부재</option></datalist><label>특이사항<textarea id="vNote" rows="3" maxlength="2500"></textarea></label><div class="row"><span id="saveStatus" role="status"></span><button class="primary" id="saveVisit">방문 저장</button></div></form></dialog>
-<dialog id="historyModal"><div class="row"><h2>방문 이력</h2><button data-close="historyModal">닫기</button></div><div id="historyBody"></div></dialog>
+ <section id="mapPane"><div id="map"></div><div id="mapTools"><button id="showList">현장 목록 · 검색</button><button id="fullMap" type="button">전체 지도</button></div><button id="locateMe" type="button" title="내 위치로 이동" aria-label="내 위치로 이동"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg></button><div id="legend"><span class="dot no"></span>미방문 <span class="dot yes"></span>방문 완료 <span class="dot revisit"></span>재방문 필요 <span class="dot mixed"></span>혼합 묶음</div><div id="mapStatus" role="status"></div></section><section id="detail" hidden aria-label="현장 정보"></section></section></main>
+ <dialog id="visitModal"><form id="visitForm">
+   <div class="row"><h2>방문 기록</h2><button type="button" data-close="visitModal">닫기</button></div>
+   <p id="visitSite"></p>
+   <div class="visitDateRow">
+     <label>방문일<input id="visitDate" required type="date" autofocus></label>
+     <label class="revisitOption"><input id="visitRevisit" type="checkbox"> 재방문 필요</label>
+   </div>
+   <details id="visitReactions">
+     <summary>현장 반응 <span id="visitReactionChoice" class="visitReaction" aria-live="polite"></span></summary>
+     <div id="visitReactionGrid" role="group" aria-label="현장 반응 선택"></div>
+   </details>
+   <label>방문 위치<input id="vLocation" maxlength="500"></label>
+   <label>시공사<input id="vContractor" maxlength="250"></label>
+   <label>전달 방법<input id="vMethod" list="methods" maxlength="150"></label>
+   <datalist id="methods"><option>직접 전달</option><option>사무실 비치</option><option>담당자 부재</option></datalist>
+   <label>특이사항<textarea id="vNote" rows="3" maxlength="2500"></textarea></label>
+   <div class="row"><span id="saveStatus" role="status"></span><button class="primary" id="saveVisit">방문 저장</button></div>
+ </form></dialog>
+ <dialog id="historyModal">
+   <div class="row"><h2>방문 이력</h2><button data-close="historyModal">닫기</button></div>
+   <div id="historyControls">
+     <div class="row"><span class="meta" id="historyTotal"></span><button type="button" id="historyPending" aria-pressed="false" aria-describedby="historyPendingNote"></button></div>
+     <p id="historyPendingNote" class="meta" hidden>현장 정보와 연결되지 않은 방문 기록이에요. 날짜와 특이사항은 여기서 볼 수 있어요.</p>
+   </div>
+   <div id="historyBody"></div>
+ </dialog>
 <script>/**
  * MapLibre GL JS
  * @license 3-Clause BSD. Full text of license: https://github.com/maplibre/maplibre-gl-js/blob/v5.24.1/LICENSE.txt
@@ -219,7 +270,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
       return [visit.number ?? "", dateCell(visit.date), visit.location || site?.address || "",
         visit.projectName || site?.name || visit.deletedSiteName || "", visit.contractor || "", visit.method || "", visit.note || "",
-        visit.visitor || "", site ? "연결" : visit.deletedSiteName ? "현장 삭제됨" : "현장 연결 필요", visit.siteId || ""];
+        visit.visitor || "", site ? "연결" : visit.deletedSiteName ? "현장 삭제됨" : "현장 연결 필요", visit.siteId || "",
+        visit.reaction || "", typeof visit.revisitNeeded === "boolean" ? (visit.revisitNeeded ? "필요" : "해당 없음") : ""];
     });
     const siteRows = sites.map(site => {
       const dates = siteVisits.get(site.id) || [];
@@ -239,8 +291,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
     const anchorRows=sites.flatMap(s=>(s.mapAnchors||[]).map(a=>[s.id,s.name,a.label,a.address,numeric(a.lat,6),numeric(a.lon,6),a.source||"",s.locationEvidenceSource||""]));
     return [
-      {name:"방문 이력", headers:["구분","방문일시","방문위치","공사명","시공사","전달 방법","특이사항","방문자","현장 연결","현장 ID"],
-        widths:[12,23,50,58,30,22,56,25,19,26], rows:visitsRows},
+      {name:"방문 이력", headers:["구분","방문일시","방문위치","공사명","시공사","전달 방법","특이사항","방문자","현장 연결","현장 ID","현장 반응","재방문 필요"],
+        widths:[12,23,50,58,30,22,56,25,19,26,14,16], rows:visitsRows},
       {name:"현장 목록", headers:["공사명","현장 주소","지역","위치 확인 상태","위도","경도","방문 여부","방문 횟수","최근 방문일","계약 수","현장 ID","공사 구분","지도 표시","담당자 확인"],
         widths:[57,55,28,20,15,16,15,15,22,12,26,17,12,15], rows:siteRows},
       {name:"계약 목록", headers:["현장명","현장 주소","계약 공사명","계약번호","계약금액(원)","금액 원문","금액 확인 메모","착공일(계약정보)","준공예정일(계약 종료일)","시공사","계약 출처","주소 출처","현장 ID","금액 확인 상태","자료 표시금액(원)","확인 현재금액(원)","전체목록 행","계약 고유키","공사 구분"],
@@ -586,7 +638,7 @@ window.SiteFields = (() => {
    a separate canvas so they never wait for network tiles, sprites or fonts. */
 (() => {
   'use strict';
-  const COLORS = {open: '#b95626', visited: '#08745c', mixed: '#665399'};
+  const COLORS = {open: '#b95626', visited: '#08745c', mixed: '#665399', revisit: '#f4bd2e'};
   const TILE = 512;
   const cameraLimits = {
     maxBounds:[[122.8,31.6],[133.6,39.8]], minZoom:5, maxZoom:20, renderWorldCopies:false
@@ -619,6 +671,7 @@ window.SiteFields = (() => {
     return '?';
   }
   function drawPin(ctx,x,y,r,color,glyph,verified) {
+    const yellow=color===COLORS.revisit;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
     ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
     if (verified) {
@@ -628,11 +681,24 @@ window.SiteFields = (() => {
         const sx=x+length*Math.cos(angle),sy=y+length*Math.sin(angle);
         if (corner) ctx.lineTo(sx,sy); else ctx.moveTo(sx,sy);
       }
-      ctx.closePath();ctx.fillStyle='#fff';ctx.fill();
+      ctx.closePath();ctx.fillStyle=yellow?'#fff8d6':'#fff';ctx.fill();
     }
     ctx.font=(verified?'bold 13px':'bold 15px')+' "Malgun Gothic",system-ui,sans-serif';
-    ctx.fillStyle=verified?color:'#fff';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle=yellow?'#563900':verified?color:'#fff';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillText(glyph,x,y+(verified?1:.5));
+  }
+
+  function reactionCenter(mark) {
+    return [mark.x+mark.r*.75,mark.y-mark.r*.75];
+  }
+
+  function drawReaction(ctx,mark) {
+    const [x,y]=reactionCenter(mark);
+    ctx.beginPath();ctx.arc(x,y,9.5,0,Math.PI*2);
+    ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#c4d8d2';ctx.lineWidth=1;ctx.stroke();
+    ctx.font='13px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+    ctx.fillStyle='#183a37';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(mark.reaction,x,y+1);
   }
 
   function start({onSelect, describe, viewport}) {
@@ -644,7 +710,6 @@ window.SiteFields = (() => {
     let disposed = false;
     let frame = 0;
     let points = [];
-    let visited = new Set();
     let marks = [];
     let labels = [];
     let hovered = null;
@@ -675,7 +740,6 @@ window.SiteFields = (() => {
         ...cameraLimits, container:pane, style:MAP_STYLE, center:initialCenter, zoom:plainZoom,
         dragRotate:false, pitchWithRotate:false, touchPitch:false, maxPitch:0,
         attributionControl:{compact:true},
-        pixelRatio:Math.min(devicePixelRatio || 1,smallScreen() ? 1.25 : 2),
         antialias:false, preserveDrawingBuffer:false, maxTileCacheZoomLevels:2,
         localIdeographFontFamily:'sans-serif'
       });
@@ -845,19 +909,21 @@ window.SiteFields = (() => {
       if (disposed || !ctx) return;
       const w=host.clientWidth,h=host.clientHeight;
       if (!w || !h) return;
-      const dpr=Math.min(devicePixelRatio||1,smallScreen()?1.5:2);
-      const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
+      const baseCanvas=map?.getCanvas();
+      const dpr=Math.min(window.devicePixelRatio||1,4096/Math.max(w,h));
+      const cw=baseCanvas?.width || Math.round(w*dpr),ch=baseCanvas?.height || Math.round(h*dpr);
       if (canvas.width!==cw || canvas.height!==ch) {canvas.width=cw;canvas.height=ch;}
-      ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+      ctx.setTransform(cw/w,0,0,ch/h,0,0); ctx.clearRect(0,0,w,h);
       const z=zoom(), grid=new Map();
       // Anchor the grid to world pixels, so panning never reshuffles clusters.
       const worldScale=TILE*2**Math.floor(z);
       for (const p of points) {
         const key=z<14 ? Math.floor(p.mx*worldScale/46)+','+Math.floor(p.my*worldScale/46) : p.mx+','+p.my;
         let mark=grid.get(key);
-        if (!mark) {mark={points:[],mx:0,my:0,visited:0};grid.set(key,mark);}
+        if (!mark) {mark={points:[],mx:0,my:0,visited:0,revisits:0};grid.set(key,mark);}
         mark.mx+=p.mx; mark.my+=p.my;mark.points.push(p);
-        if (visited.has(p.site.id)) mark.visited++;
+        if (p.visit) mark.visited++;
+        if (p.visit?.revisit) mark.revisits++;
       }
       marks=[];labels=[];
       for (const m of grid.values()) {
@@ -866,7 +932,8 @@ window.SiteFields = (() => {
         [m.x,m.y]=pixel(m.lon,m.lat);
         if (m.x < -35 || m.x > w+35 || m.y < -35 || m.y > h+35) continue;
         m.r=n===1 ? (m.points[0].verified?18:14) : n<10 ? 16 : n<50 ? 18 : 22;
-        m.color=!m.visited ? COLORS.open : m.visited===n ? COLORS.visited : COLORS.mixed;
+        m.color=m.revisits===n?COLORS.revisit:!m.visited?COLORS.open:m.visited===n?COLORS.visited:COLORS.mixed;
+        m.reaction=n===1?m.points[0].visit?.reaction:null;
         marks.push(m);
       }
       if (z>=12) {
@@ -900,6 +967,10 @@ window.SiteFields = (() => {
       }
       for (const m of marks) {
         const first=m.points[0],single=m.points.length===1;
+        if(m.revisits>0&&m.revisits<m.points.length){
+          ctx.beginPath();ctx.arc(m.x,m.y,m.r+2,0,Math.PI*2);
+          ctx.strokeStyle=COLORS.revisit;ctx.lineWidth=3;ctx.stroke();
+        }
         drawPin(ctx,m.x,m.y,m.r,m.color,single?first.glyph:String(m.points.length),single&&first.verified);
       }
       if(devicePixel){
@@ -910,6 +981,7 @@ window.SiteFields = (() => {
         ctx.strokeStyle='#186ada';ctx.lineWidth=3;
         if(nearSite)ctx.stroke();else {ctx.fillStyle='#186ada';ctx.fill();}
       }
+      for(const m of marks) if(m.reaction)drawReaction(ctx,m);
     }
     function hit(x,y) {
       let best=null,dist=Infinity;
@@ -917,7 +989,12 @@ window.SiteFields = (() => {
         const m=marks[i],d=Math.hypot(x-m.x,y-m.y);
         if(d<=m.r+6&&d<dist){best=m;dist=d;}
       }
-      return best||labels.find(b=>x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom)?.m;
+      return best||marks.find(m=>{
+        if(!m.reaction)return false;
+        const [badgeX,badgeY]=reactionCenter(m);
+        return Math.hypot(x-badgeX,y-badgeY)<=10;
+      })||
+        labels.find(b=>x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom)?.m;
     }
     function positionPopup(m) {
       popup.hidden=false;
@@ -950,8 +1027,9 @@ window.SiteFields = (() => {
       for (const p of m.points) {
         const button=document.createElement('button');
         const sector=p.glyph==='관'?'관급':p.glyph==='민'?'민간':'구분 미확인';
-        const visit=visited.has(p.site.id)?'방문':'미방문';
-        button.textContent=p.site.name+(p.anchor?' · '+p.anchor.label:'')+' · '+sector+' · '+visit+(p.verified?' · 담당자 확인 완료':'');
+        const visit=p.visit?.revisit?'재방문 필요':p.visit?'방문':'미방문';
+        button.textContent=p.site.name+(p.anchor?' · '+p.anchor.label:'')+' · '+sector+' · '+visit+
+          (p.visit?.reaction?' · '+p.visit.reaction:'')+(p.verified?' · 담당자 확인 완료':'');
         button.style.cssText='display:block;text-align:left;width:100%;margin:3px 0';
         button.onclick=()=>{hidePopup();onSelect(p.site.id,true,p.anchor);};popup.append(button);
       }
@@ -1031,14 +1109,13 @@ window.SiteFields = (() => {
     const observer=new ResizeObserver(resize);observer.observe(host);
     resumePermittedGps();
     return {
-      update(sites,visitedIds) {
+      update(sites,visitStates) {
         if(disposed)return;
-        visited=visitedIds || new Set();
         points=sites.flatMap(site=>{
-          const glyph=symbol(site),verified=site.managerVerified===true;
+          const glyph=symbol(site),verified=site.managerVerified===true,visit=visitStates.get(site.id);
           return locations(site).map(loc=>{
             const [mx,my]=mercator(loc.lon,loc.lat);
-            return {site,anchor:loc===site?null:loc,mx,my,glyph,verified};
+            return {site,anchor:loc===site?null:loc,mx,my,glyph,verified,visit};
           });
         });
         hidePopup();fitFirst();schedule();
@@ -2060,7 +2137,14 @@ const today = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).for
 const mobile = matchMedia("(max-width:740px)");
 const PAGE = 35;
 const filterIds = ["query","minAmount","maxAmount","position","region","issuer","visitFilter"];
+const reactions = new Map([
+  ["❤️","하트"],["👍","좋아요"],["✅","확인"],["😄","기뻐요"],["😮","놀랐어요"],["😢","슬퍼요"],
+  ["😍","아주 좋아요"],["😆","웃겨요"],["🥺","아쉬워요"],["😂","많이 웃었어요"],["🥰","반가워요"],["🤔","고민 중"],
+  ["👀","관심 있어요"],["😊","친절해요"],["😅","난감해요"],["😠","불만이에요"],["👎","부정적이에요"],["🙏","감사해요"],
+  ["👌","괜찮아요"],["👏","박수"],["🙌","환영해요"],["💪","응원해요"],["💛","노란 하트"],["💔","실망했어요"]
+]);
 let sites=[], visits=[], shown=[], revisions=new Map(), siteMap=new Map(), byVisit=new Map(), searchText=new Map();
+let visitStates=new Map(), pendingOnly=false;
 let page=0, selected=null, mapView=null, currentUser=null, channel=null, connected=false;
 let hiddenView=false;
 let refreshTimer, retryTimer, approvalTimer, draftVisit=null, authGeneration=0, editInstalled=false, checkingAccess=false;
@@ -2115,9 +2199,21 @@ function replaceData(siteRows,visitRows){
   revisions=new Map(siteRows.map(r=>[r.id,r.revision]));
   sites=siteRows.map(r=>r.payload).sort((a,b)=>Number(hasPin(b))-Number(hasPin(a))||a.name.localeCompare(b.name,"ko"));
   siteMap=new Map(sites.map(s=>[s.id,s]));
-  visits=visitRows.map(r=>({...r.details,id:r.id,siteId:r.site_id,date:r.visit_date})).sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(a.id));
+  visits=visitRows.map(r=>({...r.details,id:r.id,siteId:r.site_id,date:r.visit_date,createdAt:Date.parse(r.created_at)||0})).sort((a,b)=>
+    String(b.date||"").localeCompare(String(a.date||""))||
+    b.createdAt-a.createdAt||String(b.id).localeCompare(String(a.id)));
   byVisit=new Map();
-  for(const v of visits){if(!byVisit.has(v.siteId)) byVisit.set(v.siteId,[]); byVisit.get(v.siteId).push(v);}
+  visitStates=new Map();
+  for(const v of visits){
+    if(!v.siteId)continue;
+    if(!byVisit.has(v.siteId)){
+      byVisit.set(v.siteId,[]);
+      visitStates.set(v.siteId,{revisit:v.revisitNeeded===true,reaction:null});
+    }
+    byVisit.get(v.siteId).push(v);
+    const state=visitStates.get(v.siteId);
+    if(!state.reaction&&reactions.has(v.reaction))state.reaction=v.reaction;
+  }
   searchText=new Map(sites.map(s=>[s.id,[s.name,s.address,...(s.mapAnchors||[]).map(a=>a.address),s.district,s.awardingDistrict,s.category,...s.contracts.flatMap(c=>[c.name,c.number,c.contractor,c.awardingOffice])].join(" ").toLocaleLowerCase()]));
   const prior=el("region").value;
   el("region").replaceChildren(new Option("전체 지역",""));
@@ -2144,7 +2240,7 @@ function loadData(){
     }
     do {
       const before=changeSerial;
-      const [ss,vv]=await Promise.all([fetchRows("fs_sites","id,payload,revision"),fetchRows("fs_visits","id,site_id,visit_date,details")]);
+      const [ss,vv]=await Promise.all([fetchRows("fs_sites","id,payload,revision"),fetchRows("fs_visits","id,site_id,visit_date,created_at,details")]);
       if(generation!==authGeneration)return;
       if(before!==changeSerial)continue;
       cachedSites=new Map(ss.map(r=>[r.id,r]));cachedVisits=new Map(vv.map(r=>[r.id,r]));
@@ -2214,7 +2310,7 @@ function filterSites(reset=true){
   refreshMapLayers();
 }
 function refreshMapLayers(){
-  mapView?.update(hiddenView?[]:shown,new Set(byVisit.keys()));
+  mapView?.update(hiddenView?[]:shown,visitStates);
 }
 function renderList(){
   const pages=Math.max(1,Math.ceil(shown.length/PAGE));
@@ -2227,13 +2323,25 @@ function renderList(){
   el("prev").disabled=page===0;el("next").disabled=page===pages-1;
   el("results").innerHTML=shown.slice(page*PAGE,(page+1)*PAGE).map(s=>{
     const last=byVisit.get(s.id)?.[0];
-    return '<button class="siteRow" data-site="'+escapeText(s.id)+'"><strong>'+escapeText(s.name)+'</strong><small>'+escapeText(s.address||"주소 확인 필요")+'</small><span class="meta"><i class="dot '+(last?'yes':'no')+'"></i>'+escapeText(last?'방문 '+last.date:'미방문')+' · '+escapeText(s.status)+'</span></button>';
+    const state=visitStates.get(s.id);
+    const text=state?.revisit?'재방문 필요':last?'방문 '+last.date:'미방문';
+    return '<button class="siteRow" data-site="'+escapeText(s.id)+'"><strong>'+escapeText(s.name)+'</strong><small>'+escapeText(s.address||"주소 확인 필요")+'</small><span class="meta"><i class="dot '+(state?.revisit?'revisit':last?'yes':'no')+'"></i>'+escapeText(text)+' · '+escapeText(s.status)+'</span></button>';
   }).join("")||'<p class="empty">조건에 맞는 현장이 없어요.</p>';
 }
+function isPendingVisit(visit){return !visit.siteId&&!visit.deletedSiteName;}
 function renderVisit(v,withSite=false){
   const s=siteMap.get(v.siteId);
-  const state=s?'<button data-history-site="'+escapeText(s.id)+'">현장 열기</button>':'<small>'+(v.deletedSiteName?'현장 삭제됨':'현장 연결 대기')+'</small>';
-  return '<article class="record"><b>'+escapeText(v.date||"날짜 미기재")+'</b> '+escapeText(v.visitor||"")+(withSite?'<h3>'+escapeText(v.projectName||s?.name||v.deletedSiteName||"공사명 미기재")+'</h3>':'')+'<p>'+[v.location,v.contractor,v.method].filter(Boolean).map(escapeText).join(" · ")+'</p>'+ (v.note?'<p>'+escapeText(v.note)+'</p>':'')+(withSite?state:'')+'</article>';
+  const state=s?'<button type="button" data-history-site="'+escapeText(s.id)+'">현장 열기</button>':
+    '<small>'+(v.deletedSiteName?'현장 삭제됨':isPendingVisit(v)?'현장 연결 대기':'현장 정보 확인 필요')+'</small>';
+  const reaction=reactions.has(v.reaction)?'<span class="tag">현장 반응 <span class="visitReaction" role="img" aria-label="'+
+    escapeText(reactions.get(v.reaction))+'">'+escapeText(v.reaction)+'</span></span>':'';
+  const revisit=v.revisitNeeded===true?'<span class="tag revisitTag">재방문 필요</span>':'';
+  const fields=[["방문 위치",v.location],["시공사",v.contractor],["전달 방법",v.method]];
+  return '<article class="record"><b>'+escapeText(v.date||"날짜 미기재")+'</b>'+ (v.visitor?' · '+escapeText(v.visitor):'')+
+    (withSite?'<h3>'+escapeText(v.projectName||s?.name||v.deletedSiteName||"공사명 미기재")+'</h3>':'')+
+    (reaction||revisit?'<div class="tags">'+reaction+revisit+'</div>':'')+
+    fields.filter(([,value])=>value).map(([label,value])=>'<p><strong>'+label+'</strong> '+escapeText(value)+'</p>').join("")+
+    '<p class="visitNote"><strong>특이사항</strong> '+escapeText(v.note||"미기재")+'</p>'+(withSite?state:'')+'</article>';
 }
 function contractView(c){
   const sources=[...new Set([c.addressSource,...(c.addressSources||[])].filter(Boolean))];
@@ -2241,6 +2349,22 @@ function contractView(c){
 }
 let selectedAddress=null;
 function hideDetail(){selected=null;selectedAddress=null;el("detail").hidden=true;}
+async function copyDetailAddress(address,button,status){
+  try{
+    await navigator.clipboard.writeText(address.textContent);
+    status.textContent="주소를 복사했어요.";
+  }catch{
+    if(!address.isConnected)return;
+    const range=document.createRange(),selection=window.getSelection();
+    range.selectNodeContents(address);
+    selection.removeAllRanges();selection.addRange(range);
+    if(document.queryCommandSupported?.("copy")&&document.execCommand("copy")){
+      selection.removeAllRanges();button.focus();status.textContent="주소를 복사했어요.";
+    }else{
+      status.textContent="선택된 주소를 복사해 주세요.";
+    }
+  }
+}
 function showDetail(id,move=true,anchor=null){
   const site=siteMap.get(id); if(!site)return;
   const hidden=SiteScope.isHidden(site), version=revisions.get(id);
@@ -2249,13 +2373,25 @@ function showDetail(id,move=true,anchor=null){
   const anchors=Array.isArray(site.mapAnchors)?window.FieldMap.locations(site):[];
   const active=anchors.find(a=>a.address===(anchor?.address||(selected===id?selectedAddress:null)))||anchors[0];
   selectedAddress=active?.address||null;
-  const visitAddress=selectedAddress||site.address;
+  const visitAddress=selectedAddress||site.address||"";
   selected=id;
   const history=byVisit.get(id)||[];
   const content=el("detail");
-  content.innerHTML='<div class="row"><span class="brand">현장 정보</span><button id="detailClose">닫기</button></div><h2>'+escapeText(site.name)+'</h2><div class="tags"><span class="tag '+(history.length?'statusVisit':'')+'">'+(history.length?'방문 '+history.length+'회':'미방문')+'</span><span class="tag">'+escapeText(site.status)+'</span><span class="tag">'+escapeText(site.category||"관급공사")+'</span></div><p>'+escapeText(site.address||"현장 주소 확인 필요")+'</p>'+(site.reason?'<small>'+escapeText(site.reason)+'</small>':'')+'<div class="actions"><button id="addVisit" class="primary">방문 기록</button>'+(site.address?'<button id="copyAddr">주소 복사</button> '+linkTo("https://map.naver.com/p/search/"+encodeURIComponent(site.address),"네이버 지도에서 열기"):'')+'</div><small id="copyState"></small><h3>방문 이력 '+history.length+'건</h3>'+history.map(v=>renderVisit(v)).join("")+'<h3>계약 '+site.contracts.length+'건</h3>'+site.contracts.map(contractView).join("")+(site.coordinateSource?'<p>'+linkTo(site.coordinateSource,"좌표 확인 자료")+'</p>':'');
-  const head=content.firstElementChild;
-  head.className="detailHead";
+  const visitCount=history.length
+    ?'<button type="button" id="detailVisitCount" class="tag statusVisit detailVisitCount" aria-controls="detailHistory">방문 '+history.length+'회 <span aria-hidden="true">↓</span></button>'
+    :'<span class="tag">미방문</span>';
+  const revisit=visitStates.get(id)?.revisit?'<span class="tag revisitTag">재방문 필요</span>':'';
+  content.innerHTML='<div class="detailHead"><span class="brand">현장 정보</span><button id="detailClose">닫기</button></div>'
+    +'<h2>'+escapeText(site.name)+'</h2><div class="tags">'+visitCount+revisit+'<span class="tag">'+escapeText(site.status)+'</span><span class="tag">'+escapeText(site.category||"관급공사")+'</span></div>'
+    +'<div class="detailAddress"><p id="detailAddressText">'+escapeText(visitAddress||"현장 주소 확인 필요")+'</p>'
+    +(visitAddress?'<button type="button" id="copyAddr" aria-label="주소 복사">복사</button>':'')+'</div><small id="copyState" role="status"></small>'
+    +(site.reason?'<small>'+escapeText(site.reason)+'</small>':'')
+    +'<div class="actions"><button id="addVisit" class="primary">방문 기록 추가</button>'
+    +(visitAddress?linkTo("https://map.naver.com/p/search/"+encodeURIComponent(visitAddress),"네이버 지도에서 열기"):"")+'</div>'
+    +'<section aria-labelledby="detailHistory"><h3 id="detailHistory" tabindex="-1">방문 이력 '+history.length+'건</h3>'
+    +(history.length?history.map(v=>renderVisit(v)).join(""):'<p class="meta">아직 저장된 방문 기록이 없어요.</p>')+'</section>'
+    +'<h3>계약 '+site.contracts.length+'건</h3>'+site.contracts.map(contractView).join("")
+    +(site.coordinateSource?'<p>'+linkTo(site.coordinateSource,"좌표 확인 자료")+'</p>':'');
   const close=el("detailClose");
   const verify=document.createElement("button");
   verify.textContent=site.managerVerified===true?"✓ 확인 완료":"담당자 확인";
@@ -2267,12 +2403,24 @@ function showDetail(id,move=true,anchor=null){
     finally{control.disabled=false;}
   };
   verify.onclick=()=>change(verify,{managerVerified:site.managerVerified!==true},site.managerVerified?"담당자 확인을 해제했어요.":"담당자 확인을 기록했어요.");
-  const visibility=document.createElement("button");visibility.id="detailVisibility";
-  visibility.textContent=hidden?"복원":"현장 삭제";
-  visibility.className=hidden?"restoreSite":"dangerText";
-  visibility.onclick=hidden?()=>change(visibility,{archived:false},"현장을 복원했어요."):()=>window.TeamControls.confirmDelete(site);
-  if(!hidden)close.before(verify);
-  close.before(visibility);
+  if(hidden){
+    const restore=document.createElement("button");
+    restore.id="detailVisibility";restore.className="restoreSite";restore.textContent="복원";
+    restore.onclick=()=>change(restore,{archived:false},"현장을 복원했어요.");
+    close.before(restore);
+  }else{
+    const settings=document.createElement("details");settings.className="detailSettings";
+    settings.innerHTML='<summary aria-label="현장 설정" title="현장 설정"><span aria-hidden="true">⚙︎</span></summary>'
+      +'<div class="detailSettingsActions"><button type="button">수정</button><button type="button" class="dangerText">삭제</button></div>';
+    const toggle=settings.querySelector("summary");
+    const [edit,remove]=settings.querySelectorAll("button");
+    const dismiss=()=>{settings.open=false;toggle.focus();};
+    edit.onclick=()=>{dismiss();window.FieldEdits.editAddress(site);};
+    remove.onclick=()=>{dismiss();window.TeamControls.confirmDelete(site);};
+    settings.onfocusout=e=>{if(!settings.contains(e.relatedTarget))settings.open=false;};
+    settings.onkeydown=e=>{if(e.key==="Escape"&&settings.open){e.stopPropagation();dismiss();}};
+    close.before(verify,settings);
+  }
   const sector=document.createElement("select");sector.id="detailSector";sector.setAttribute("aria-label","공사 구분");
   for(const [value,label] of Object.entries(SiteFields.labels))sector.add(new Option(label,value));
   sector.value=SiteFields.sector(site);sector.disabled=hidden;
@@ -2296,31 +2444,62 @@ function showDetail(id,move=true,anchor=null){
   if((active||site.navigationAddress) && hasPin(site)){
     const nav=content.querySelector('.actions a');if(nav)nav.href="https://map.naver.com/p/search/"+encodeURIComponent(active?.address||site.navigationAddress);
   }
-  const edit=document.createElement("button");
-  edit.textContent=hasPin(site)?"주소 · 핀 수정":"주소 검색 · 핀 등록";
-  edit.onclick=()=>window.FieldEdits.editAddress(site);
-  if(!hidden)content.querySelector(".actions").append(edit);
-  if(el("copyAddr")) el("copyAddr").onclick=async()=>{try{await navigator.clipboard.writeText(visitAddress);el("copyState").textContent="주소를 복사했어요.";}catch{el("copyState").textContent=visitAddress;}};
+  const copy=el("copyAddr"),copyState=el("copyState"),addressText=el("detailAddressText");
+  if(copy)copy.onclick=()=>copyDetailAddress(addressText,copy,copyState);
+  const countButton=el("detailVisitCount"),historyHeading=el("detailHistory");
+  if(countButton)countButton.onclick=()=>{
+    historyHeading.focus({preventScroll:true});
+    historyHeading.scrollIntoView({block:"start"});
+  };
   if(move){content.scrollTop=0;if(mobile.matches)panel(false);if(!hidden)mapView?.focus(site,active);}
+}
+function selectReaction(reaction){
+  if(!draftVisit)return;
+  draftVisit.reaction=reaction;
+  el("visitReactionChoice").textContent=reaction;
+  for(const button of el("visitReactionGrid").children){
+    button.setAttribute("aria-pressed",String(button.dataset.reaction===reaction));
+  }
+}
+for(const [reaction,label] of reactions){
+  const button=document.createElement("button");
+  button.type="button";button.className="visitReaction";button.textContent=reaction;button.dataset.reaction=reaction;
+  button.title=label;button.setAttribute("aria-label",label);button.setAttribute("aria-pressed","false");
+  button.onclick=()=>selectReaction(draftVisit?.reaction===reaction?"":reaction);
+  el("visitReactionGrid").append(button);
 }
 function openVisit(s,address){
   el("visitForm").reset(); draftVisit={id:crypto.randomUUID(),site:s};
   el("visitSite").textContent=s.name; el("visitDate").max=today();el("visitDate").value=today();
   el("vLocation").value=address||s.address||"";el("vContractor").value=[...new Set(s.contracts.map(c=>c.contractor).filter(Boolean))].join(", ").slice(0,250);
+  el("visitReactions").open=false;selectReaction("");
   el("saveStatus").textContent="";el("visitModal").showModal();
-  try{el("visitDate").showPicker();}catch{el("visitDate").focus();}
 }
 el("visitForm").onsubmit=async e=>{
-  e.preventDefault(); if(!draftVisit)return;
-  const {id,site}=draftVisit;el("saveVisit").disabled=true;el("saveStatus").textContent="저장 중…";
+  e.preventDefault(); if(!draftVisit||el("saveVisit").disabled)return;
+  const draft=draftVisit,{id,site,reaction}=draft;
+  el("saveVisit").disabled=true;el("saveStatus").textContent="저장 중…";
   try{
-    const entry={projectName:site.name,location:el("vLocation").value.trim(),contractor:el("vContractor").value.trim(),method:el("vMethod").value.trim(),note:el("vNote").value.trim()};
+    const entry={projectName:site.name,location:el("vLocation").value.trim(),contractor:el("vContractor").value.trim(),
+      method:el("vMethod").value.trim(),note:el("vNote").value.trim(),reaction:reaction||null,
+      revisitNeeded:el("visitRevisit").checked};
     const {error}=await db.rpc("fs_save_visit",{visit_id:id,field_id:site.id,day:el("visitDate").value,entry});if(error)throw error;
-    el("visitModal").close();draftVisit=null;notify("팀 방문 기록 저장됨");
-    await loadData();showDetail(site.id,false);
-  }catch(err){el("saveStatus").textContent=errorMessage(err);notify(errorMessage(err));}finally{el("saveVisit").disabled=false;}
+    if(draftVisit===draft){el("visitModal").close();draftVisit=null;}
+    notify("팀 방문 기록 저장됨");
+    await loadData().catch(()=>{notify("방문 기록을 저장했어요. 목록을 다시 불러오는 중이에요.");queueRefresh();});
+  }catch(err){if(draftVisit===draft)el("saveStatus").textContent=errorMessage(err);notify(errorMessage(err));}
+  finally{el("saveVisit").disabled=false;}
 };
-function renderHistory(){el("historyBody").innerHTML='<p class="meta">전체 '+visits.length+'건 · 현장 연결 대기 '+visits.filter(v=>!v.siteId&&!v.deletedSiteName).length+'건</p>'+visits.map(v=>renderVisit(v,true)).join("");}
+function renderHistory(){
+  const pending=visits.filter(isPendingVisit);
+  if(!pending.length)pendingOnly=false;
+  el("historyTotal").textContent="전체 "+visits.length+"건";
+  el("historyPending").textContent="현장 연결 대기 "+pending.length+"건";
+  el("historyPending").disabled=!pending.length;
+  el("historyPending").setAttribute("aria-pressed",String(pendingOnly));
+  el("historyPendingNote").hidden=!pending.length;
+  el("historyBody").innerHTML=(pendingOnly?pending:visits).map(v=>renderVisit(v,true)).join("")||'<p class="empty">방문 기록이 없어요.</p>';
+}
 async function exportData(all){
   const subset=all?sites:shown, ids=new Set(subset.map(s=>s.id));
   const subsetVisits=all?visits:visits.filter(v=>ids.has(v.siteId));
@@ -2633,7 +2812,8 @@ el("locateMe").onclick=async()=>{
   finally{button.disabled=false;}
 };
 el("results").onclick=e=>{const b=e.target.closest("[data-site]");if(b)showDetail(b.dataset.site);};
-el("historyBtn").onclick=()=>{renderHistory();el("historyModal").showModal();};
+el("historyBtn").onclick=()=>{pendingOnly=false;renderHistory();el("historyModal").showModal();};
+el("historyPending").onclick=()=>{pendingOnly=!pendingOnly;renderHistory();};
 el("historyBody").onclick=e=>{const b=e.target.closest("[data-history-site]");if(b){el("historyModal").close();selectSaved(b.dataset.historySite,{reveal:true});}};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>el(b.dataset.close).close());
 el("next").onclick=()=>{page++;renderList();el("results").scrollTop=0;};el("prev").onclick=()=>{page--;renderList();el("results").scrollTop=0;};
