@@ -30,6 +30,11 @@
 .contractGroup summary::after{content:"＋";display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:7px}
 .contractGroup[open] summary::after{content:"－"}
 .recordActions{display:flex;gap:6px;align-items:center;margin-top:8px}
+.visitRecordHead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.visitRecordHead>span{min-width:0;overflow-wrap:anywhere}
+.visitRecordHead>button{flex:none}
+.recordActions [data-delete-visit],#confirmVisitDelete{color:#9a301f}
+#deleteVisitSummary{white-space:pre-line;overflow-wrap:anywhere}
 #detailSector{width:auto;max-width:8em;padding:3px 7px;font:inherit}
 
 #locateMe{position:absolute;z-index:2;right:12px;top:12px;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;padding:0;color:#32505a;background:white;box-shadow:0 1px 8px #193d3a40}
@@ -93,6 +98,12 @@
    <label>특이사항<textarea id="vNote" rows="3" maxlength="2500"></textarea></label>
    <div class="row"><span id="saveStatus" role="status"></span><button class="primary" id="saveVisit">방문 저장</button></div>
  </form></dialog>
+ <dialog id="deleteVisitModal" aria-labelledby="deleteVisitTitle" aria-describedby="deleteVisitSummary">
+   <h2 id="deleteVisitTitle">이 방문 기록을 삭제할까요?</h2>
+   <p id="deleteVisitSummary"></p>
+   <p id="deleteVisitStatus" role="status"></p>
+   <div class="actions"><button type="button" id="cancelVisitDelete" autofocus>취소</button><button type="button" id="confirmVisitDelete">방문 기록 삭제</button></div>
+ </dialog>
  <dialog id="historyModal" aria-labelledby="historyTitle">
    <div class="row"><h2 id="historyTitle">방문 이력</h2><button data-close="historyModal">닫기</button></div>
    <div id="historyControls">
@@ -2344,12 +2355,13 @@ function renderVisit(v,withSite=false){
     escapeText(reactions.get(v.reaction))+'">'+escapeText(v.reaction)+'</span></span>':'';
   const revisit=v.revisitNeeded===true?'<span class="tag revisitTag">재방문 필요</span>':'';
   const fields=[["방문 위치",v.location],["시공사",v.contractor],["전달 방법",v.method]];
-  return '<article class="record"><b>'+escapeText(v.date||"날짜 미기재")+'</b>'+ (v.visitor?' · '+escapeText(v.visitor):'')+
+  return '<article class="record"><div class="visitRecordHead"><span><b>'+escapeText(v.date||"날짜 미기재")+'</b>'+ (v.visitor?' · '+escapeText(v.visitor):'')+
+    '</span><button type="button" data-edit-visit="'+escapeText(v.id)+'">수정</button></div>'+
     (withSite?'<h3>'+escapeText(v.projectName||s?.name||v.deletedSiteName||"공사명 미기재")+'</h3>':'')+
     (reaction||revisit?'<div class="tags">'+reaction+revisit+'</div>':'')+
     fields.filter(([,value])=>value).map(([label,value])=>'<p><strong>'+label+'</strong> '+escapeText(value)+'</p>').join("")+
     '<p class="visitNote"><strong>특이사항</strong> '+escapeText(v.note||"미기재")+'</p><div class="recordActions">'+(withSite?state:'')+
-    '<button type="button" data-edit-visit="'+escapeText(v.id)+'">수정</button></div></article>';
+    '<button type="button" data-delete-visit="'+escapeText(v.id)+'">삭제</button></div></article>';
 }
 function contractView(c){
   const sources=[...new Set([c.addressSource,...(c.addressSources||[])].filter(Boolean))];
@@ -2522,6 +2534,41 @@ el("visitForm").onsubmit=async e=>{
   finally{el("saveVisit").disabled=false;}
 };
 let historySiteId=null;
+let visitToDelete=null;
+const deleteVisitDialog=el("deleteVisitModal");
+const cancelVisitDelete=el("cancelVisitDelete"),confirmVisitDelete=el("confirmVisitDelete");
+function askDeleteVisit(row){
+  visitToDelete=row;
+  const details=row.details;
+  const name=details.projectName||siteMap.get(row.site_id)?.name||details.deletedSiteName||details.location||"현장 연결 대기";
+  el("deleteVisitSummary").textContent=[name,[row.visit_date,details.visitor].filter(Boolean).join(" · "),details.note].filter(Boolean).join("\n");
+  el("deleteVisitStatus").textContent="";
+  confirmVisitDelete.disabled=false;
+  deleteVisitDialog.showModal();
+}
+cancelVisitDelete.onclick=()=>deleteVisitDialog.close();
+deleteVisitDialog.oncancel=e=>{if(cancelVisitDelete.disabled)e.preventDefault();};
+confirmVisitDelete.onclick=async()=>{
+  const row=visitToDelete;
+  if(!row||confirmVisitDelete.disabled)return;
+  confirmVisitDelete.disabled=true;cancelVisitDelete.disabled=true;
+  el("deleteVisitStatus").textContent="삭제 중…";
+  try{
+    const {error}=await db.rpc("fs_delete_visit",{visit_id:row.id,expected_site:row.site_id,expected_day:row.visit_date,expected_details:row.details});
+    if(error)throw error;
+    changeSerial++;
+    updatedVisits.delete(row.id);cachedVisits.delete(row.id);
+    deleteVisitDialog.close();visitToDelete=null;repaintChanges();queueRefresh();
+    el("historyModal").querySelector("[data-close]").focus();
+    notify("방문 기록을 삭제했어요.");
+  }catch(error){
+    const conflict=/revision_conflict/.test(error?.message||"");
+    if(conflict)queueRefresh();
+    confirmVisitDelete.disabled=conflict;
+    el("deleteVisitStatus").textContent=conflict?"다른 팀원이 이 기록을 수정했어요. 취소한 뒤 최신 내용을 확인해 주세요.":
+      missingRpc(error)?"관리자가 수파베이스에 최신 방문기록 수정·삭제 SQL을 적용해야 해요.":errorMessage(error);
+  }finally{cancelVisitDelete.disabled=false;}
+};
 function openHistory(siteId=null){
   historySiteId=siteId;pendingOnly=false;renderHistory();el("historyModal").showModal();
 }
@@ -2858,6 +2905,12 @@ el("results").onclick=e=>{const b=e.target.closest("[data-site]");if(b)showDetai
 el("historyBtn").onclick=()=>openHistory();
 el("historyPending").onclick=()=>{pendingOnly=!pendingOnly;renderHistory();};
 el("historyBody").onclick=e=>{
+  const remove=e.target.closest("[data-delete-visit]");
+  if(remove){
+    const row=cachedVisits.get(remove.dataset.deleteVisit);
+    if(row)askDeleteVisit(row);
+    return;
+  }
   const edit=e.target.closest("[data-edit-visit]");
   if(edit){
     const row=cachedVisits.get(edit.dataset.editVisit);
