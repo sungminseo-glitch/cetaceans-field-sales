@@ -1,5 +1,4 @@
-/* Keep vector lines available at every zoom. Cover them with the VWorld map
-   only while its image tiles can provide the required detail. */
+/* The vector basemap remains underneath VWorld while its tiles load. */
 (() => {
   'use strict';
 
@@ -118,8 +117,6 @@
   const rasterId = 'vworld-base';
   const rasterTileSize = 256;
   const rasterSourceMaxZoom = 19;
-  // MapLibre zoom is relative to a 512px world at zoom zero.
-  const rasterMaxZoom = rasterSourceMaxZoom + Math.log2(rasterTileSize / 512);
   const rasterMinZoom = 9;
   const maps = new WeakMap();
   const groundLayers = ['building', 'road_minor', 'road_service_track', 'road_trunk_primary',
@@ -168,7 +165,7 @@
         if (removed || failed || !map.getSource(rasterId)) return;
         const view = map.getBounds();
         const zoom = map.getZoom();
-        const inside = zoom >= rasterMinZoom && zoom < rasterMaxZoom && view.getWest() >= bounds[0] &&
+        const inside = zoom >= rasterMinZoom && view.getWest() >= bounds[0] &&
           view.getSouth() >= bounds[1] && view.getEast() <= bounds[2] && view.getNorth() <= bounds[3];
         if (!inside) setCovered(false);
         else if (rasterArrived && map.isSourceLoaded(rasterId) && !map.isMoving()) setCovered(true);
@@ -207,7 +204,9 @@
         tiles:['https://api.vworld.kr/req/wmts/1.0.0/' + encodeURIComponent(key) + '/Base/{z}/{y}/{x}.png'],
         attribution:'© <a href="https://www.vworld.kr/" target="_blank" rel="noopener">국토교통부 · 브이월드</a>'
       });
-      map.addLayer({id:rasterId, type:'raster', source:rasterId, minzoom:rasterMinZoom, maxzoom:rasterMaxZoom,
+      // Only the source has a maximum zoom. Keep displaying its most detailed
+      // tiles at closer scales so building outlines and labels stay together.
+      map.addLayer({id:rasterId, type:'raster', source:rasterId, minzoom:rasterMinZoom,
         paint:{'raster-fade-duration':0,'raster-opacity':0,'raster-opacity-transition':{duration:0}}}, overlay?.id);
     }
     if (map.isStyleLoaded()) load();
