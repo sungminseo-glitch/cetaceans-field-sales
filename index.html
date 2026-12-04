@@ -1248,7 +1248,7 @@ window.SiteFields = (() => {
     const actual=(n[1]?'산':'')+n[2];
     return actual===number || (!number.includes('-') && actual.startsWith(number+'-'));
   }
-  async function search(query,{limit=24,signal}={}) {
+  async function search(query,{limit=24,signal,exact}={}) {
     throwIfAborted(signal);
     const {words,number}=parse(query);
     if(!words.length || words.join('').length<2)return [];
@@ -1273,6 +1273,8 @@ window.SiteFields = (() => {
           if(number && !((words.every(t=>roadWords.includes(t))&&matchesNumber(road,number))
                       || (words.every(t=>parcelWords.includes(t))&&matchesNumber(parcel,number))))continue;
           const roadAddress=e.region+' '+road, parcelAddress=e.region+' '+parcel;
+          if(exact && ((!exact(roadAddress,'road') && !exact(parcelAddress,'parcel')) ||
+              !koreanPoint(lon/100000,lat/100000) || hits.some(hit=>hit.lon===lon/100000 && hit.lat===lat/100000)))continue;
           const fields=e.region.split(/\s+/);
           hits.push({
             id:'semas:'+roadAddress+'|'+parcel, address:roadAddress,display:roadAddress,
@@ -1286,7 +1288,65 @@ window.SiteFields = (() => {
     }
     return hits;
   }
-  window.FieldAddressProvider={name:'소상공인시장진흥공단 상가정보',autocomplete:true,search,part};
+
+  function cleanAddress(address) {
+    return String(address??'').normalize('NFKC').trim().replace(/\s+/g,' ')
+      .replace(/(\d)\s*-\s*(?=\d)/g,'$1-')
+      .replace(/((?:대로|로|길)\s*\d+(?:-\d+)?)\s*(?:\([가-힣 ]+\))?(?:\s*,\s*[가-힣 ]+)?$/,'$1')
+      .replace(/\s*\([가-힣0-9]+(?:동|리|가)\)$/,'').replace(/(\d)\s*번지$/,'$1');
+  }
+  function exactParts(address) {
+    const parts=cleanAddress(address).split(' ');
+    parts[0]=simplified(parts[0].replace(/^인천시$/,'인천'));
+    return parts;
+  }
+  function koreanPoint(lon,lat) {
+    return Number.isFinite(lon) && Number.isFinite(lat) && lon>124.1 && lon<132.1 && lat>32.9 && lat<38.8;
+  }
+  async function findExact(address,{signal}={}) {
+    const query=cleanAddress(address).replace(/^인천시\s/,'인천 ');
+    if(!/^[가-힣0-9 -]+$/.test(query))return null;
+    const parcel=window.FieldParcels?.parse(query);
+    const road=/(?:대로|로|길)\s*\d+(?:-\d+)?$/.test(query);
+    if(!road && !parcel)return null;
+    const kind=road?'road':'parcel', words=exactParts(query), key=words.join('');
+    function exact(candidate,type) {
+      if(type!==kind)return false;
+      const parts=exactParts(candidate);
+      if(parts.join('')===key)return true;
+      // Some road addresses omit the district of a city (for example, 부천시 오정구).
+      return road && !words[2]?.endsWith('구') && parts[1]?.endsWith('시') && parts[2]?.endsWith('구') &&
+        [parts[0],parts[1],...parts.slice(3)].join('')===key;
+    }
+    const local=await search(query,{limit:2,signal,exact}).catch(()=>[]);
+    throwIfAborted(signal);
+    if(local.length===1)return {...local[0],method:'소상공인시장진흥공단 상가정보'};
+
+    try {
+      if(parcel && !road) {
+        const {items}=await window.FieldParcels.search(parcel,signal);
+        const matches=items.filter(item=>exact(item.address,'parcel'));
+        if(matches.length===1) {
+          const point=await window.FieldParcels.resolve(matches[0],signal);
+          if(koreanPoint(point.lon,point.lat))return point;
+        }
+        return null;
+      }
+      const raw=await window.FieldVWorld?.request('search',{query,category:'road'},signal);
+      if(raw?.response?.status!=='OK')return null;
+      const matches=new Map();
+      for(const item of raw.response.result?.items||[]) {
+        const lon=Number(item.point?.x),lat=Number(item.point?.y);
+        if(exact(item.address?.road,'road') && koreanPoint(lon,lat))matches.set(`${lon},${lat}`,{lon,lat});
+      }
+      if(matches.size===1)return {...matches.values().next().value,method:'브이월드 도로명주소 조회',
+        precision:'도로명 주소 대표점',source:'https://map.vworld.kr/'};
+    } catch {
+      throwIfAborted(signal);
+    }
+    return null;
+  }
+  window.FieldAddressProvider={name:'소상공인시장진흥공단 상가정보',autocomplete:true,search,findExact,part};
 })();
 
 ;
@@ -1791,10 +1851,11 @@ window.SiteFields = (() => {
     return JSON.stringify(["s",r.siteId || "",pairKey(r.siteName || r.name,r.address),norm(r.name)]);
   }
 
-  async function plan(rows,sites,getVersion) {
+  async function plan(rows,sites,getVersion,{signal,findAddress,onProgress}={}) {
     const original = new Map(sites.map(s=>[s.id,s])), docs = new Map(original);
+    const versions = new Map(sites.map(site=>[site.id,getVersion(site.id)||0]));
     const ix = indexSites(sites), counts = new Map(), edits = new Map(), journal = [];
-    const proposed = new Map();
+    const proposed = new Map(), addressRows = new Map();
     for (const row of rows) {
       const key = recordKey(row);
       counts.set(key,(counts.get(key) || 0)+1);
@@ -1808,6 +1869,7 @@ window.SiteFields = (() => {
       } catch { /* Each issue is reported in the review below. */ }
     }
     for (const row of rows) {
+      signal?.throwIfAborted();
       const title = row.name || row.siteName || row.siteId || "이름 없음";
       const log = {row:row.rowNumber,title};
       try {
@@ -1822,13 +1884,44 @@ window.SiteFields = (() => {
         if (same(site,before)) log.action="변경 없음";
         else {
           docs.set(id,site); ix.put(site);
-          edits.set(id,{revision:getVersion(id)||0,payload:site});
+          edits.set(id,{revision:versions.get(id)||0,payload:site});
           log.action = before ? "수정" : "추가";
         }
+        if (findAddress && row.address) addressRows.set(id,log);
       } catch (error) { log.action = "확인 필요"; log.reason = error.message; }
       journal.push(log);
     }
-    return {batch:[...edits.values()], journal};
+
+    // Resolve the final address after all rows have been merged so an explicit pin always wins.
+    const pending=[...addressRows].filter(([id])=>{
+      const site=docs.get(id);
+      return !(present(site.lat) && present(site.lon)) && !window.FieldMap.locations(site).length;
+    });
+    const addresses=new Map();
+    let placed=0, checked=0;
+    for(let offset=0;offset<pending.length;offset+=4) {
+      signal?.throwIfAborted();
+      onProgress?.(checked,pending.length);
+      await Promise.all(pending.slice(offset,offset+4).map(async ([id,log])=>{
+        const site=structuredClone(docs.get(id));
+        if(!addresses.has(site.address))addresses.set(site.address,findAddress(site.address,{signal}));
+        const point=await addresses.get(site.address);
+        signal?.throwIfAborted();
+        checked++;
+        if(!point) {
+          log.reason="위치 확인 필요 · 주소로 좌표를 찾지 못했어요.";
+          return;
+        }
+        Object.assign(site,{lat:point.lat,lon:point.lon,status:"대표 위치",representative:true,
+          reason:["주소 자동 조회",point.method,point.precision].filter(Boolean).join(" · "),
+          addressMethod:point.method,addressPrecision:point.precision,coordinateSource:point.source || ""});
+        if(!edits.has(id))log.action="수정";
+        edits.set(id,{revision:versions.get(id)||0,payload:site});
+        log.reason="주소로 핀 위치를 찾았어요.";
+        placed++;
+      }));
+    }
+    return {batch:[...edits.values()],journal,placed,unplaced:checked-placed};
   }
 
   function node(tag,text) {const e=document.createElement(tag);if (text !== undefined) e.textContent=text;return e;}
@@ -1930,31 +2023,42 @@ window.SiteFields = (() => {
       finally{correctionSaving=false;correctionClose.disabled=false;correctionSubmit.disabled=false;}
     };
     const instructions=node("p","공사명과 현장 주소가 있는 엑셀(.xlsx) 또는 UTF-8 CSV를 선택하세요. 기존 현장의 주소를 바꿀 때는 현장 ID나 계약 고유키를 포함해 주세요.");
+    const csvNote=node("p","CSV의 위도와 경도가 모두 비어 있으면 주소로 핀 위치를 찾아요. 좌표를 찾지 못한 현장도 목록에 등록할 수 있어요.");
     const template=button("빈 CSV 양식 받기",()=>{
       const line="공사명,현장 주소,지역,공사 구분,계약금액(원),시공사,위도,경도,현장 ID,계약번호,계약 고유키\r\n";
       const url=URL.createObjectURL(new Blob(["\uFEFF"+line],{type:"text/csv;charset=utf-8"}));
       const a=node("a");a.href=url;a.download="공사현장_등록양식.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     const input=field(upload,"업로드할 파일","file","input","file");input.accept=".xlsx,.csv,.tsv";
-    upload.insertBefore(instructions,input.parentNode);upload.insertBefore(template,input.parentNode);
+    upload.insertBefore(instructions,input.parentNode);upload.insertBefore(csvNote,input.parentNode);upload.insertBefore(template,input.parentNode);
     const preview=node("div"),state=node("p"),apply=node("button","목록에 반영");
     apply.type="button";apply.className="primary";apply.disabled=true;state.setAttribute("role","status");upload.append(state,preview,apply);
-    let parsed, current, generation=0, applying=false;
+    let parsed, current, lookup, generation=0, applying=false;
     const choose=button("목록 업로드",()=>{generation++;parsed=null;current=null;input.value="";preview.replaceChildren();
       state.textContent="";apply.disabled=true;openDialog(upload);});
     upload.addEventListener("cancel",e=>{if(applying)e.preventDefault();});
+    upload.addEventListener("close",()=>{if(!upload.open)lookup?.abort();});
     async function inspectFile() {
       const n=++generation;current=null;apply.disabled=true;preview.replaceChildren();state.textContent="파일 확인 중…";
+      lookup?.abort();
+      const controller=new AbortController();lookup=controller;
+      const {signal}=controller;
       try {
-        if(!input.files[0]) {state.textContent="";return;}
-        const data=await window.readFieldList(input.files[0]);
-        const next=await plan(data.rows,api.getSites(),api.getVersion);
-        if(n!==generation || !upload.open)return;
+        const file=input.files[0];
+        if(!file) {state.textContent="";return;}
+        const data=await window.readFieldList(file);
+        if(n!==generation || signal.aborted || !upload.open)return;
+        const findAddress=/\.csv$/i.test(file.name)?window.FieldAddressProvider.findExact:null;
+        const next=await plan(data.rows,api.getSites(),api.getVersion,{signal,findAddress,onProgress:(checked,total)=>{
+          state.textContent="주소로 핀 위치를 찾는 중… "+checked+" / "+total+"곳";
+        }});
+        if(n!==generation || signal.aborted || !upload.open)return;
         parsed=data;current=next;
         const totals={};for(const row of next.journal)totals[row.action]=(totals[row.action]||0)+1;
         state.textContent=data.sheet+" · "+data.rows.length+"행 · 새 현장 "+next.batch.filter(item=>item.revision===0).length+
           "곳 · 수정 현장 "+next.batch.filter(item=>item.revision!==0).length+"곳 · 변경 없음 "+(totals["변경 없음"]||0)+
           "행 · 확인 필요 "+(totals["확인 필요"]||0)+"행";
+        if(next.placed || next.unplaced)state.textContent+=" · 핀 자동 지정 "+next.placed+"곳 · 위치 확인 필요 "+next.unplaced+"곳";
         for(const kind of ["확인 필요","추가","수정","변경 없음"]){
           const logs=next.journal.filter(entry=>entry.action===kind);if(!logs.length)continue;
           const d=node("details");d.open=kind==="확인 필요";d.append(node("summary",kind+" "+logs.length+"행"));
@@ -1963,7 +2067,8 @@ window.SiteFields = (() => {
           d.append(block);preview.append(d);
         }
         apply.disabled=!next.batch.length;
-      }catch(error){if(n===generation)state.textContent="읽을 수 없어요. "+error.message;}
+      }catch(error){if(n===generation && !signal.aborted && upload.open)state.textContent="읽을 수 없어요. "+error.message;}
+      finally{if(lookup===controller)lookup=null;}
     }
     input.onchange=inspectFile;
     apply.onclick=async()=>{

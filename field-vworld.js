@@ -46,7 +46,8 @@
     let path;
     if (kind === 'search' && typeof args.query === 'string') {
       path = 'search';
-      Object.assign(fields,{service:'search',request:'search',type:'address',category:'parcel',query:args.query.slice(0,180),size:'50',page:'1'});
+      const category = args.category === 'road' ? 'road' : 'parcel';
+      Object.assign(fields,{service:'search',request:'search',type:'address',category,query:args.query.slice(0,180),size:'50',page:'1'});
     } else if (kind === 'geometry') {
       path = 'data';
       Object.assign(fields,{service:'data',request:'GetFeature',data:'LP_PA_CBND_BUBUN',geometry:'true',attribute:'true',size:'10'});
